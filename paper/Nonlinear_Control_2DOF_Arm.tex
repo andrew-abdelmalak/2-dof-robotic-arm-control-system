@@ -8,6 +8,8 @@
 \usepackage{textcomp}
 \usepackage{booktabs}
 \usepackage{siunitx}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
 \graphicspath{{source/extracted_images/}}
 
 \begin{document}
@@ -216,7 +218,7 @@ In Simulink, the \texttt{circle\_traj} block generates a joint-space circular re
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=\columnwidth]{page7_img1.jpeg}
+\input{figures/circle_low_gains.tex}
 \caption{Low-gain circular trajectory tracking in Simulink ($R = 0.3$\,rad, $\omega = 0.5$\,rad/s): measured joint angle (solid) exhibits an initial transient overshoot around $t \approx 1.6$\,s before settling onto the desired sinusoid (dashed).}
 \label{fig:circle}
 \end{figure}
@@ -227,7 +229,7 @@ Under the tuned gains $(K_p, K_d) = (50, 10)$ from \texttt{init\_params.m}, both
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=\columnwidth]{page8_img1.jpeg}
+\input{figures/circle_tuned_gains.tex}
 \caption{Tuned high-gain circular trajectory tracking ($K_p = 50$, $K_d = 10$, $R = 0.3$\,rad, $\omega = 0.5$\,rad/s): both joint angles $q_1, q_2$ (solid) closely follow the desired references (dashed) with $< 1\%$ amplitude error and $< 0.02$\,rad phase lag.}
 \label{fig:hybrid}
 \end{figure}
