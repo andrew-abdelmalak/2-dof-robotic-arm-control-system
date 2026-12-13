@@ -195,6 +195,59 @@ figcaption { font-size: 0.85rem; color: var(--ink-2); margin-top: 0.6rem; max-wi
 .sigma .curve { fill: none; stroke: var(--q1); stroke-width: 2.25; }
 .sigma .floor { stroke: var(--ref); stroke-width: 1.25; stroke-dasharray: 5 4; }
 
+/* live charts */
+.chart-card { padding: 0; }
+.chart-head {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.35rem 1rem;
+  padding: 0.65rem 0.9rem 0.4rem; border-bottom: 1px solid var(--rule); font-size: 0.84rem;
+}
+.chart-title { font-weight: 700; color: var(--ink); }
+.chart-legend { display: flex; flex-wrap: wrap; gap: 0.25rem 0.85rem; color: var(--ink-2); font-size: 0.8rem; }
+.chart-legend .key i.dot { border-top-style: dotted; }
+.chart-stage { position: relative; padding: 0.5rem 0.65rem 0.25rem; }
+.chart-svg { display: block; width: 100%; height: auto; touch-action: pan-y; cursor: crosshair; }
+.chart-svg:focus-visible { outline: 2px solid var(--q2); outline-offset: 2px; }
+.chart-svg text { font-family: var(--mono); fill: var(--ink-2); user-select: none; }
+.chart-svg .tick { font-size: 12px; }
+.chart-svg .axis-lbl { font-family: var(--sans); font-size: 12.5px; fill: var(--ink-2); }
+.chart-svg .gl { stroke: var(--grid); stroke-width: 1; }
+.chart-svg .gl-zero { stroke: var(--rule); stroke-width: 1.1; }
+.chart-svg .axis { stroke: var(--ink); stroke-width: 1.1; }
+.chart-svg .frame { fill: none; stroke: var(--rule); stroke-width: 1; }
+.chart-svg .s-q1 { fill: none; stroke: var(--q1); stroke-width: 2.3; stroke-linejoin: round; }
+.chart-svg .s-q2 { fill: none; stroke: var(--q2); stroke-width: 2.1; stroke-linejoin: round; }
+.chart-svg .s-qd1 { fill: none; stroke: var(--ref); stroke-width: 1.6; stroke-dasharray: 6 4; stroke-linejoin: round; }
+.chart-svg .s-qd2 { fill: none; stroke: var(--ref); stroke-width: 1.6; stroke-dasharray: 2 3; stroke-linejoin: round; }
+.chart-svg .cursor-line { stroke: var(--ink-2); stroke-width: 1; stroke-dasharray: 3 3; }
+.chart-svg .cursor-dot { stroke: var(--sheet); stroke-width: 1.5; }
+.chart-tip {
+  position: absolute; top: 0.65rem; z-index: 4; pointer-events: none;
+  background: var(--sheet); border: 1px solid var(--ink); padding: 0.4rem 0.55rem;
+  font: 400 0.76rem/1.45 var(--mono); color: var(--ink); min-width: 10.5rem; max-width: calc(100% - 1.5rem);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+}
+.chart-tip div { display: flex; justify-content: space-between; gap: 0.75rem; white-space: nowrap; }
+.chart-tip .t-head { font-weight: 700; border-bottom: 1px solid var(--rule); padding-bottom: 0.15rem; margin-bottom: 0.2rem; }
+.chart-tip .sw { display: inline-flex; align-items: center; gap: 0.35rem; color: var(--ink-2); }
+.chart-tip .sw i { display: inline-block; width: 0.6rem; height: 0.6rem; flex-shrink: 0; }
+.chart-readout {
+  padding: 0.45rem 0.9rem; border-top: 1px solid var(--rule);
+  font: 400 0.78rem/1.4 var(--mono); color: var(--ink-2); min-height: 2.05rem;
+}
+.chart-readout b { color: var(--ink); font-weight: 700; }
+.chart-details { margin-top: 0.75rem; border: 1px solid var(--rule); background: var(--sheet); font-size: 0.84rem; }
+.chart-details summary {
+  cursor: pointer; padding: 0.5rem 0.85rem; color: var(--ink); font-weight: 700;
+  list-style-position: inside;
+}
+.chart-details summary:hover { background: var(--grid); }
+.chart-note { margin: 0; padding: 0.35rem 0.85rem 0.55rem; color: var(--ink-2); font-size: 0.8rem; max-width: none; border-top: 1px solid var(--rule); }
+.chart-tbl-wrap { overflow-x: auto; max-height: 15rem; overflow-y: auto; border-top: 1px solid var(--rule); }
+table.chart-tbl { width: 100%; border-collapse: collapse; font: 400 0.78rem/1.4 var(--mono); }
+table.chart-tbl th, table.chart-tbl td { padding: 0.35rem 0.65rem; border-bottom: 1px solid var(--rule); text-align: right; white-space: nowrap; }
+table.chart-tbl th:first-child, table.chart-tbl td:first-child { text-align: left; }
+table.chart-tbl thead th { position: sticky; top: 0; background: var(--sheet); color: var(--ink-2); font-weight: 700; border-bottom: 1px solid var(--ink); }
+
 /* results */
 .table-wrap { overflow-x: auto; border-top: 1px solid var(--ink); }
 table.data { border-collapse: collapse; width: 100%; min-width: 38rem; font-size: 0.93rem; }
@@ -285,7 +338,7 @@ footer a { color: var(--ink); }
   .mark span { display: none; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .btn, .seg button, .tabs button, .fw-list button { transition: background-color 160ms cubic-bezier(0.16, 1, 0.3, 1), color 160ms cubic-bezier(0.16, 1, 0.3, 1); }
+  .btn, .seg button, .tabs button, .fw-list button, .chart-details summary { transition: background-color 160ms cubic-bezier(0.16, 1, 0.3, 1), color 160ms cubic-bezier(0.16, 1, 0.3, 1); }
 }
 </style>
 </head>
@@ -529,12 +582,56 @@ V = (M_eff*v + d1*dq) / b1;</pre>
     </div>
     <div class="pair">
       <figure>
-        <div class="fig-frame"><img src="assets/circle-low-gains.jpg" width="692" height="462" loading="lazy" alt="Simulink scope, low gains: measured joint angle rises past the dashed reference to about 0.37 rad near 1.6 s before settling onto the sinusoid."></div>
-        <figcaption>Low gains, K<sub>p</sub> = 5, K<sub>d</sub> = 1. Simulink scope from <code>Advanced_trial.slx</code>.</figcaption>
+        <div class="fig-frame chart-card" id="chart-circle-low">
+          <div class="chart-head">
+            <span class="chart-title">Low gains: K<sub>p</sub> = 5, K<sub>d</sub> = 1</span>
+            <div class="chart-legend" aria-hidden="true">
+              <span class="key"><i style="border-color:var(--q1)"></i><span>q<sub>1</sub></span></span>
+              <span class="key"><i class="dash" style="border-color:var(--ref)"></i><span>q<sub>d1</sub></span></span>
+            </div>
+          </div>
+          <div class="chart-stage">
+            <svg class="chart-svg" viewBox="0 0 520 300" role="img" tabindex="0" aria-labelledby="cl-title cl-desc">
+              <title id="cl-title">Low-gain circular trajectory tracking, Kp = 5, Kd = 1</title>
+              <desc id="cl-desc">Measured joint angle q1 stays at 0 rad until ModeManager enters CIRCLE at 0.30 s, rises past the dashed reference qd1 = 0.3 cos(0.5t) to a peak of 0.367 rad at 1.60 s, reaches a trough of -0.332 rad near 6.15 s, and settles onto the sinusoid over 15 seconds. Use left and right arrow keys to step through exact samples.</desc>
+            </svg>
+            <div class="chart-tip" hidden></div>
+          </div>
+          <div class="chart-readout" aria-live="polite">Peak q<sub>1</sub> <b>0.367 rad</b> at <b>1.60 s</b> &middot; hover or arrow keys to inspect</div>
+        </div>
+        <figcaption>Low gains, K<sub>p</sub> = 5, K<sub>d</sub> = 1. Simulated with <code>src/arm_control</code> matching the Simulink scope from <code>Advanced_trial.slx</code> (joint 1 shown, as in the original scope).</figcaption>
+        <details class="chart-details">
+          <summary>Data table: low gains (31 rows, every 0.5 s)</summary>
+          <p class="chart-note">Decimated every 0.5 s from the 301-point (0.05 s) series exported by <code>tools/export_site_data.py</code>.</p>
+          <div class="chart-tbl-wrap"><table class="chart-tbl" aria-label="Low-gain circular trajectory data"></table></div>
+        </details>
       </figure>
       <figure>
-        <div class="fig-frame"><img src="assets/circle-tuned-gains.jpg" width="693" height="465" loading="lazy" alt="Simulink scope, tuned gains: both joint angles follow their dashed sinusoidal references closely after a short start-up, over 15 seconds."></div>
-        <figcaption>Tuned gains, K<sub>p</sub> = 50, K<sub>d</sub> = 10. Both joints sit on their references after the start-up.</figcaption>
+        <div class="fig-frame chart-card" id="chart-circle-tuned">
+          <div class="chart-head">
+            <span class="chart-title">Tuned gains: K<sub>p</sub> = 50, K<sub>d</sub> = 10</span>
+            <div class="chart-legend" aria-hidden="true">
+              <span class="key"><i style="border-color:var(--q1)"></i><span>q<sub>1</sub></span></span>
+              <span class="key"><i style="border-color:var(--q2)"></i><span>q<sub>2</sub></span></span>
+              <span class="key"><i class="dash" style="border-color:var(--ref)"></i><span>q<sub>d1</sub></span></span>
+              <span class="key"><i class="dot" style="border-color:var(--ref)"></i><span>q<sub>d2</sub></span></span>
+            </div>
+          </div>
+          <div class="chart-stage">
+            <svg class="chart-svg" viewBox="0 0 520 300" role="img" tabindex="0" aria-labelledby="ct-title ct-desc">
+              <title id="ct-title">Tuned-gain circular trajectory tracking, Kp = 50, Kd = 10</title>
+              <desc id="ct-desc">Both joint angles q1 and q2 start from 0 rad when ModeManager enters CIRCLE at 0.30 s and lock onto their sinusoidal references qd1 = 0.3 cos(0.5t) and qd2 = 0.3 sin(0.5t) within 1.5 s, holding 0.498% amplitude error and 0.0005 rad phase lag over 15 seconds. Use left and right arrow keys to step through exact samples.</desc>
+            </svg>
+            <div class="chart-tip" hidden></div>
+          </div>
+          <div class="chart-readout" aria-live="polite">Amp err <b>0.498%</b>, phase lag <b>0.0005 rad</b> &middot; hover or arrow keys to inspect</div>
+        </div>
+        <figcaption>Tuned gains, K<sub>p</sub> = 50, K<sub>d</sub> = 10. Both joints sit on their references after the start-up, matching <code>Advanced_trial.slx</code>.</figcaption>
+        <details class="chart-details">
+          <summary>Data table: tuned gains (31 rows, every 0.5 s)</summary>
+          <p class="chart-note">Decimated every 0.5 s from the 301-point (0.05 s) series exported by <code>tools/export_site_data.py</code>.</p>
+          <div class="chart-tbl-wrap"><table class="chart-tbl" aria-label="Tuned-gain circular trajectory data"></table></div>
+        </details>
       </figure>
     </div>
   </div>
@@ -659,6 +756,7 @@ CIRCLE [Kp=5, Kd=1]: peak_q1=0.3979 rad at t=1.32s, amp_err=5.43%</pre>
   </div>
 </footer>
 
+<script src="assets/circle-charts-data.js"></script>
 <script>
 (function () {
   "use strict";
@@ -988,6 +1086,165 @@ CIRCLE [Kp=5, Kd=1]: peak_q1=0.3979 rad at t=1.32s, amp_err=5.43%</pre>
     var tp = fk(S.target[0], S.target[1]); setTargetXY(tp[2] + d[0], tp[3] + d[1]);
   });
   window.addEventListener("resize", redraw);
+
+  /* ---------- static-data interactive SVG charts (results section) ---------- */
+  function buildCircleChart(cardId, dataKey, seriesSpec, idleHtml) {
+    var card = document.getElementById(cardId);
+    if (!card || !window.ARM_CIRCLE_CHARTS || !window.ARM_CIRCLE_CHARTS.charts[dataKey]) return;
+    var data = window.ARM_CIRCLE_CHARTS.charts[dataKey];
+    var svg = card.querySelector(".chart-svg");
+    var tip = card.querySelector(".chart-tip");
+    var readout = card.querySelector(".chart-readout");
+    var table = card.parentElement.querySelector(".chart-tbl");
+    var W = 520, H = 300, L = 62, R = 18, T = 14, B = 48, pw = W - L - R, ph = H - T - B;
+    var tMin = 0, tMax = data.t_end_s, yMin = -0.4, yMax = 0.4;
+    function X(t) { return L + (t - tMin) / (tMax - tMin) * pw; }
+    function Y(v) { return T + (yMax - v) / (yMax - yMin) * ph; }
+    function sEl(tag, attrs, parent) {
+      var e = document.createElementNS(NS, tag);
+      for (var k in attrs) e.setAttribute(k, attrs[k]);
+      (parent || svg).appendChild(e);
+      return e;
+    }
+
+    /* gridlines */
+    var gridG = sEl("g", { "aria-hidden": "true" });
+    [-0.4, -0.3, -0.2, -0.1, 0, 0.1, 0.2, 0.3, 0.4].forEach(function (v) {
+      var y = Y(v);
+      sEl("line", { class: v === 0 ? "gl-zero" : "gl", x1: L, y1: y.toFixed(1), x2: L + pw, y2: y.toFixed(1) }, gridG);
+    });
+    [0, 3, 6, 9, 12, 15].forEach(function (tv) {
+      var x = X(tv);
+      if (tv > 0 && tv < 15) sEl("line", { class: "gl", x1: x.toFixed(1), y1: T, x2: x.toFixed(1), y2: T + ph }, gridG);
+      var lbl = sEl("text", { class: "tick", x: x.toFixed(1), y: (T + ph + 18).toFixed(1), "text-anchor": "middle" }, gridG);
+      lbl.textContent = String(tv);
+    });
+    [-0.4, -0.2, 0, 0.2, 0.4].forEach(function (v) {
+      var lbl = sEl("text", { class: "tick", x: (L - 8).toFixed(1), y: (Y(v) + 4).toFixed(1), "text-anchor": "end" }, gridG);
+      lbl.textContent = v === 0 ? "0.0" : v.toFixed(1);
+    });
+    sEl("rect", { class: "frame", x: L, y: T, width: pw, height: ph }, gridG);
+    sEl("line", { class: "axis", x1: L, y1: T, x2: L, y2: T + ph }, gridG);
+    sEl("line", { class: "axis", x1: L, y1: T + ph, x2: L + pw, y2: T + ph }, gridG);
+    var xLbl = sEl("text", { class: "axis-lbl", x: (L + pw / 2).toFixed(1), y: (H - 8).toFixed(1), "text-anchor": "middle" }, gridG);
+    xLbl.textContent = "Time, t (s)";
+    var yLbl = sEl("text", { class: "axis-lbl", x: 16, y: (T + ph / 2).toFixed(1), "text-anchor": "middle", transform: "rotate(-90 16 " + (T + ph / 2).toFixed(1) + ")" }, gridG);
+    yLbl.textContent = "Angle, q (rad)";
+
+    /* curves: draw actual traces first, dashed references on top so overlap stays visible */
+    var curveG = sEl("g", { "aria-hidden": "true" });
+    var tArr = data.t, nPts = tArr.length;
+    seriesSpec.forEach(function (sp) {
+      var vals = data[sp.key], pts = [];
+      for (var i = 0; i < nPts; i++) pts.push(X(tArr[i]).toFixed(1) + "," + Y(vals[i]).toFixed(1));
+      sEl("polyline", { class: sp.cls, points: pts.join(" ") }, curveG);
+    });
+
+    /* cursor overlay */
+    var curG = sEl("g", { "aria-hidden": "true", visibility: "hidden" });
+    var curLine = sEl("line", { class: "cursor-line", x1: L, y1: T, x2: L, y2: T + ph }, curG);
+    var curDots = seriesSpec.map(function (sp) {
+      return sEl("circle", { class: "cursor-dot", r: 4, fill: "var(" + sp.color + ")" }, curG);
+    });
+
+    var activeIdx = -1;
+    function fmt(v) { return (v >= 0 ? "+" : "") + v.toFixed(3); }
+    function showAt(idx) {
+      idx = Math.max(0, Math.min(nPts - 1, idx));
+      activeIdx = idx;
+      var tv = tArr[idx], cx = X(tv);
+      curG.setAttribute("visibility", "visible");
+      curLine.setAttribute("x1", cx.toFixed(1)); curLine.setAttribute("x2", cx.toFixed(1));
+      seriesSpec.forEach(function (sp, j) {
+        curDots[j].setAttribute("cx", cx.toFixed(1));
+        curDots[j].setAttribute("cy", Y(data[sp.key][idx]).toFixed(1));
+      });
+      var rows = ['<div class="t-head"><span>t</span><span>' + tv.toFixed(2) + " s</span></div>"];
+      seriesSpec.forEach(function (sp) {
+        rows.push('<div><span class="sw"><i style="background:var(' + sp.color + ')"></i>' + sp.label + "</span><span>" + fmt(data[sp.key][idx]) + " rad</span></div>");
+      });
+      if (dataKey === "circle-low-gains") {
+        rows.push('<div><span class="sw">e<sub>1</sub></span><span>' + fmt(data.qd1[idx] - data.q1[idx]) + " rad</span></div>");
+      }
+      tip.innerHTML = rows.join("");
+      tip.hidden = false;
+      var pct = cx / W;
+      if (pct > 0.54) {
+        tip.style.left = "auto";
+        tip.style.right = ((1 - pct) * 100 + 2).toFixed(1) + "%";
+      } else {
+        tip.style.right = "auto";
+        tip.style.left = (pct * 100 + 2).toFixed(1) + "%";
+      }
+      var rParts = ["t <b>" + tv.toFixed(2) + " s</b>"];
+      seriesSpec.forEach(function (sp) {
+        rParts.push(sp.label + " <b>" + fmt(data[sp.key][idx]) + "</b>");
+      });
+      readout.innerHTML = rParts.join(" &middot; ") + " rad";
+    }
+    function hideCursor() {
+      activeIdx = -1;
+      curG.setAttribute("visibility", "hidden");
+      tip.hidden = true;
+      readout.innerHTML = idleHtml;
+    }
+    function idxFromClientX(clientX) {
+      var rect = svg.getBoundingClientRect();
+      if (!rect.width) return 0;
+      var sx = (clientX - rect.left) / rect.width * W;
+      var tVal = tMin + (sx - L) / pw * (tMax - tMin);
+      return Math.max(0, Math.min(nPts - 1, Math.round(tVal / data.dt_s)));
+    }
+    svg.addEventListener("pointermove", function (e) { showAt(idxFromClientX(e.clientX)); });
+    svg.addEventListener("pointerdown", function (e) { showAt(idxFromClientX(e.clientX)); });
+    svg.addEventListener("pointerleave", function () { if (document.activeElement !== svg) hideCursor(); });
+    svg.addEventListener("focus", function () { showAt(activeIdx >= 0 ? activeIdx : Math.round(1.6 / data.dt_s)); });
+    svg.addEventListener("blur", hideCursor);
+    svg.addEventListener("keydown", function (e) {
+      var step = e.shiftKey ? 10 : 1;
+      if (e.key === "ArrowRight") { e.preventDefault(); showAt((activeIdx < 0 ? 0 : activeIdx) + step); }
+      else if (e.key === "ArrowLeft") { e.preventDefault(); showAt((activeIdx < 0 ? 0 : activeIdx) - step); }
+      else if (e.key === "Home") { e.preventDefault(); showAt(0); }
+      else if (e.key === "End") { e.preventDefault(); showAt(nPts - 1); }
+      else if (e.key === "Escape") { e.preventDefault(); hideCursor(); }
+    });
+
+    /* decimated fallback table: every 10th sample = 0.5 s */
+    if (table) {
+      var cols = dataKey === "circle-low-gains"
+        ? ["t (s)", "q<sub>d1</sub> (rad)", "q<sub>1</sub> (rad)", "e<sub>1</sub> (rad)"]
+        : ["t (s)", "q<sub>d1</sub>", "q<sub>1</sub>", "q<sub>d2</sub>", "q<sub>2</sub>"];
+      var body = [];
+      for (var i = 0; i < nPts; i += 10) {
+        if (dataKey === "circle-low-gains") {
+          body.push("<tr><td>" + tArr[i].toFixed(2) + "</td><td>" + fmt(data.qd1[i]) + "</td><td>" + fmt(data.q1[i]) + "</td><td>" + fmt(data.qd1[i] - data.q1[i]) + "</td></tr>");
+        } else {
+          body.push("<tr><td>" + tArr[i].toFixed(2) + "</td><td>" + fmt(data.qd1[i]) + "</td><td>" + fmt(data.q1[i]) + "</td><td>" + fmt(data.qd2[i]) + "</td><td>" + fmt(data.q2[i]) + "</td></tr>");
+        }
+      }
+      table.innerHTML = "<thead><tr>" + cols.map(function (c) { return '<th scope="col">' + c + "</th>"; }).join("") + "</tr></thead><tbody>" + body.join("") + "</tbody>";
+    }
+  }
+  buildCircleChart(
+    "chart-circle-low",
+    "circle-low-gains",
+    [
+      { key: "q1", cls: "s-q1", label: "q<sub>1</sub>", color: "--q1" },
+      { key: "qd1", cls: "s-qd1", label: "q<sub>d1</sub>", color: "--ref" }
+    ],
+    "Peak q<sub>1</sub> <b>0.367 rad</b> at <b>1.60 s</b> &middot; hover or arrow keys to inspect"
+  );
+  buildCircleChart(
+    "chart-circle-tuned",
+    "circle-tuned-gains",
+    [
+      { key: "q1", cls: "s-q1", label: "q<sub>1</sub>", color: "--q1" },
+      { key: "q2", cls: "s-q2", label: "q<sub>2</sub>", color: "--q2" },
+      { key: "qd1", cls: "s-qd1", label: "q<sub>d1</sub>", color: "--ref" },
+      { key: "qd2", cls: "s-qd2", label: "q<sub>d2</sub>", color: "--ref" }
+    ],
+    "Amp err <b>0.498%</b>, phase lag <b>0.0005 rad</b> &middot; hover or arrow keys to inspect"
+  );
 
   reset();
   var at = parseFloat(new URLSearchParams(location.search).get("at"));

@@ -1,5 +1,6 @@
 """Static checks for the GitHub Pages project site under site/."""
 
+import json
 import re
 from html.parser import HTMLParser
 from pathlib import Path
@@ -8,6 +9,7 @@ from urllib.parse import parse_qs, urlparse
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SITE_DIR = REPO_ROOT / "site"
 INDEX_HTML = SITE_DIR / "index.html"
+CHART_DATA_JS = SITE_DIR / "assets" / "circle-charts-data.js"
 
 REPO_URL_PREFIX = "https://github.com/andrew-abdelmalak/2-dof-robotic-arm-control-system"
 ALLOWED_GITHUB_PROFILES = {
@@ -90,3 +92,28 @@ def test_no_em_dashes_or_course_labels() -> None:
     assert not EM_DASH_RE.search(html), "Found em dash in site/index.html"
     match = COURSE_LABEL_RE.search(html)
     assert match is None, f"Found course label in site/index.html: {match.group(0)}"
+
+
+def test_chart_data_file_exists_and_parses() -> None:
+    """Every exported live-chart data file under site/assets/ exists and parses cleanly."""
+    assert CHART_DATA_JS.is_file(), f"Missing chart data file: {CHART_DATA_JS}"
+    raw = CHART_DATA_JS.read_text(encoding="utf-8")
+    assert not EM_DASH_RE.search(raw), "Found em dash in circle-charts-data.js"
+    prefix = "window.ARM_CIRCLE_CHARTS = "
+    idx = raw.find(prefix)
+    assert idx != -1, "Expected window.ARM_CIRCLE_CHARTS assignment in circle-charts-data.js"
+    payload_str = raw[idx + len(prefix) :].strip().removesuffix(";")
+    payload = json.loads(payload_str)
+
+    charts = payload.get("charts")
+    assert isinstance(charts, dict), "Expected charts object in exported data"
+    for key in ("circle-low-gains", "circle-tuned-gains"):
+        assert key in charts, f"Missing chart series: {key}"
+        chart = charts[key]
+        t_vals = chart["t"]
+        assert len(t_vals) == 301, f"Unexpected sample count for {key}: {len(t_vals)}"
+        assert t_vals[0] == 0.0 and t_vals[-1] == 15.0
+        for series_name in ("q1", "q2", "qd1", "qd2"):
+            vals = chart[series_name]
+            assert len(vals) == len(t_vals), f"Length mismatch in {key}.{series_name}"
+            assert all(abs(v) < 0.5 for v in vals), f"Out-of-range value in {key}.{series_name}"
