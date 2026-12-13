@@ -117,3 +117,27 @@ def test_chart_data_file_exists_and_parses() -> None:
             vals = chart[series_name]
             assert len(vals) == len(t_vals), f"Length mismatch in {key}.{series_name}"
             assert all(abs(v) < 0.5 for v in vals), f"Out-of-range value in {key}.{series_name}"
+
+
+def test_ask_feature_files_and_pages_workflow() -> None:
+    """Ask the paper uses self-hosted vendor files, a committed index, and the pinned PDF viewer."""
+    ask_js = (SITE_DIR / "ask.js").read_text(encoding="utf-8")
+    index_json = SITE_DIR / "search-index.json"
+    pages_yml = (REPO_ROOT / ".github" / "workflows" / "pages.yml").read_text(encoding="utf-8")
+
+    assert index_json.is_file(), "Missing site/search-index.json"
+    raw_index = index_json.read_text(encoding="utf-8")
+    assert not EM_DASH_RE.search(ask_js), "Found em dash in site/ask.js"
+    assert not EM_DASH_RE.search(raw_index), "Found em dash in site/search-index.json"
+    assert "cdn.jsdelivr.net" not in ask_js and "unpkg.com" not in ask_js
+    assert "./vendor/transformers/transformers.min.js" in ask_js
+    assert "pdfjs/web/viewer.html?file=../../docs/" in ask_js
+
+    data = json.loads(raw_index)
+    assert data["passages"], "search-index.json must contain passages"
+    assert data["dim"] == 384
+
+    assert "python3 scripts/fetch_vendor.py _site/vendor" in pages_yml
+    assert "cp docs/*.pdf _site/docs/" in pages_yml
+    assert "unzip -q pdfjs.zip -d _site/pdfjs" in pages_yml
+    assert re.search(r"PDFJS_SHA256:\s+[0-9a-f]{64}\n", pages_yml)

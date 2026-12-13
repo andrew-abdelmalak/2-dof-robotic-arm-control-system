@@ -6,6 +6,8 @@ on:
     paths:
       - "site/**"
       - "docs/*.pdf"
+      - "scripts/vendor.json"
+      - "scripts/fetch_vendor.py"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -31,6 +33,11 @@ jobs:
           mkdir -p _site/docs
           cp -r site/. _site/
           cp docs/*.pdf _site/docs/
+
+      # transformers.js and the ONNX runtime, checked against the SHA-256 hashes
+      # pinned in scripts/vendor.json.
+      - name: Fetch pinned third-party files
+        run: python3 scripts/fetch_vendor.py _site/vendor
 
       # Mozilla's prebuilt PDF viewer, pinned by version and checksum.
       - name: Add the PDF.js viewer
