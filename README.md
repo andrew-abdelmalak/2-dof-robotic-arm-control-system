@@ -188,7 +188,7 @@ All four firmware sketches share a minimum loop period `dt >= 0.002 s` (up to 50
 | **Samir Yacoub** | Mechatronics Engineering, German University in Cairo (GUC) |
 | **Youssef Youssry** | Mechatronics Engineering, German University in Cairo (GUC) |
 
-We thank **Prof. Ayman A. El-Badawy** and **Eng. Karim Abdelsalam** for their guidance and supervision in MCTR 903 (Advanced Mechatronics Engineering) at the German University in Cairo.
+We thank **Prof. Ayman A. El-Badawy** and **Eng. Karim Abdelsalam** for their guidance and supervision in Advanced Mechatronics Engineering at the German University in Cairo.
 
 ## Contributing, citation, and license
 
