@@ -94,3 +94,8 @@ slprj/
 *.zip
 *.tar.gz
 *.rar
+
+# ========================
+# Vendored site runtime (fetched by scripts/fetch_vendor.py)
+# ========================
+site/vendor/
