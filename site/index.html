@@ -1,0 +1,997 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2-DOF Robotic Arm Control System</title>
+<meta name="description" content="Computed-torque control of a two-link planar arm: Euler-Lagrange model, controllability proofs, Simulink results, Arduino and ESP32 firmware, and a live simulation of the controller.">
+<meta name="color-scheme" content="light dark">
+<script>
+  (function () {
+    var q = new URLSearchParams(location.search).get("theme");
+    var s = null;
+    try { s = localStorage.getItem("arm-theme"); } catch (e) {}
+    var t = q === "light" || q === "dark" ? q : s;
+    if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    document.documentElement.dataset.theme = t;
+  })();
+</script>
+<style>
+@font-face { font-family: "Bricolage"; src: url("assets/fonts/bricolage-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Bricolage"; src: url("assets/fonts/bricolage-700.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Red Hat Mono"; src: url("assets/fonts/redhatmono-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Red Hat Mono"; src: url("assets/fonts/redhatmono-700.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Math Serif"; src: url("assets/fonts/sourceserif-italic.woff2") format("woff2"); font-style: italic; font-display: swap; }
+@font-face { font-family: "Math Serif"; src: url("assets/fonts/sourceserif-roman.woff2") format("woff2"); font-style: normal; font-display: swap; }
+
+:root {
+  --ground: #eceee9;
+  --sheet: #f7f8f5;
+  --ink: #141b18;
+  --ink-2: #47524c;
+  --rule: #c3c9c4;
+  --grid: #dce0db;
+  --q1: #08704d;
+  --q2: #1b58b3;
+  --ref: #9e5b00;
+  --volt: #962c6f;
+  --solid: #141b18;
+  --on-solid: #f7f8f5;
+  --sel: #c9dccf;
+  --sans: "Bricolage", "Segoe UI", system-ui, sans-serif;
+  --mono: "Red Hat Mono", ui-monospace, "Cascadia Mono", monospace;
+  --math: "Math Serif", "Cambria Math", Georgia, serif;
+  --gut: clamp(1rem, 3.2vw, 2.5rem);
+  --max: 82rem;
+}
+[data-theme="dark"] {
+  --ground: #111614;
+  --sheet: #18201c;
+  --ink: #e2e8e4;
+  --ink-2: #a1ada6;
+  --rule: #34403a;
+  --grid: #25302b;
+  --q1: #4cc895;
+  --q2: #80adf3;
+  --ref: #e8a23e;
+  --volt: #e27fbf;
+  --solid: #e2e8e4;
+  --on-solid: #111614;
+  --sel: #2c4a3c;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: 4.5rem; }
+body {
+  margin: 0; background: var(--ground); color: var(--ink);
+  font: 400 1.0625rem/1.6 var(--sans);
+  font-variant-numeric: tabular-nums;
+  text-rendering: optimizeLegibility;
+}
+::selection { background: var(--sel); color: var(--ink); }
+img { max-width: 100%; height: auto; display: block; }
+a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 2px solid var(--q2); outline-offset: 3px; }
+h1, h2, h3 { font-weight: 700; line-height: 1.08; letter-spacing: -0.02em; text-wrap: balance; margin: 0; }
+p { margin: 0 0 1em; max-width: 68ch; text-wrap: pretty; }
+code, pre, .mono { font-family: var(--mono); font-size: 0.86em; }
+html { scrollbar-color: var(--rule) var(--ground); }
+
+.skip { position: absolute; left: -999px; top: 0; background: var(--solid); color: var(--on-solid); padding: 0.6rem 1rem; z-index: 50; }
+.skip:focus { left: 1rem; top: 1rem; }
+.wrap { max-width: var(--max); margin: 0 auto; padding-inline: var(--gut); }
+
+/* header */
+.top { position: sticky; top: 0; z-index: 20; background: var(--ground); border-bottom: 1px solid var(--rule); }
+.top .wrap { display: flex; align-items: center; gap: 1.5rem; min-height: 3.5rem; }
+.mark { font-weight: 700; text-decoration: none; letter-spacing: -0.01em; white-space: nowrap; }
+.mark span { color: var(--ink-2); font-weight: 400; }
+.nav { display: flex; gap: 1.25rem; margin: 0; padding: 0; list-style: none; font-size: 0.95rem; }
+.nav a { text-decoration: none; color: var(--ink-2); }
+.nav a:hover { color: var(--ink); text-decoration: underline; }
+.top-actions { margin-left: auto; display: flex; gap: 0.5rem; align-items: center; }
+.btn {
+  display: inline-flex; align-items: center; gap: 0.45rem; min-height: 2.25rem; padding: 0 0.85rem;
+  border: 1px solid var(--ink); background: transparent; color: var(--ink);
+  font: 700 0.9rem/1 var(--sans); text-decoration: none; cursor: pointer; border-radius: 0;
+}
+.btn:hover { background: var(--solid); color: var(--on-solid); text-decoration: none; }
+.btn.solid { background: var(--solid); color: var(--on-solid); }
+.btn.solid:hover { background: transparent; color: var(--ink); }
+.btn svg { width: 1rem; height: 1rem; }
+.icon-btn { width: 2.25rem; padding: 0; justify-content: center; }
+.menu-btn { display: none; }
+.nav .m-only { display: none; }
+
+/* hero */
+.hero { padding-block: clamp(1.25rem, 2.6vw, 2.25rem) 0; }
+.hero h1 { font-size: clamp(2rem, 3.5vw, 3.3rem); }
+sub, sup { font-size: 0.72em; line-height: 0; }
+.hero-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 36rem); gap: 1rem 3rem; align-items: end; }
+.lede { font-size: clamp(1.02rem, 1.3vw, 1.15rem); color: var(--ink-2); margin: 0; }
+
+/* instrument */
+.inst { margin-top: clamp(1rem, 2vw, 1.75rem); background: var(--sheet); border: 1px solid var(--ink); }
+.inst-body { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+.ws { position: relative; border-right: 1px solid var(--rule); }
+.ws svg { display: block; width: 100%; height: clamp(17rem, calc(100svh - 24rem), 30rem); touch-action: none; }
+.ws-hint { position: absolute; left: 0.9rem; bottom: 0.7rem; font-size: 0.8rem; color: var(--ink-2); margin: 0; pointer-events: none; }
+.traces { display: grid; grid-template-rows: auto minmax(0, 1fr) auto minmax(0, 0.6fr); min-height: 0; }
+.trace-head { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; align-items: baseline; padding: 0.7rem 1rem 0.2rem; font-size: 0.82rem; color: var(--ink-2); }
+.trace-head b { color: var(--ink); font-weight: 700; margin-right: 0.25rem; }
+.key { display: inline-flex; align-items: center; gap: 0.35rem; }
+.key i { display: inline-block; width: 1.1rem; height: 0; border-top: 2px solid; }
+.key i.dash { border-top-style: dashed; }
+.plot { position: relative; min-height: 0; }
+.plot canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.readout {
+  display: flex; flex-wrap: wrap; gap: 0.3rem 1.4rem; padding: 0.6rem 1rem; border-top: 1px solid var(--rule);
+  font: 400 0.84rem/1.4 var(--mono); color: var(--ink-2);
+}
+.readout b { color: var(--ink); font-weight: 700; }
+.controls { display: flex; flex-wrap: wrap; gap: 0.9rem 1.75rem; align-items: center; padding: 0.85rem 1rem; border-top: 1px solid var(--ink); }
+.ctl { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+.ctl-label { font-size: 0.8rem; color: var(--ink-2); }
+.seg { display: inline-flex; border: 1px solid var(--ink); }
+.seg button {
+  font: 400 0.86rem/1 var(--sans); min-height: 2.1rem; padding: 0 0.7rem; border: 0; border-right: 1px solid var(--rule);
+  background: transparent; color: var(--ink); cursor: pointer; border-radius: 0;
+}
+.seg button:last-child { border-right: 0; }
+.seg button[aria-pressed="true"] { background: var(--solid); color: var(--on-solid); font-weight: 700; }
+.seg button:not([aria-pressed="true"]):hover { background: var(--grid); }
+.seg button:disabled { color: var(--ink-2); cursor: not-allowed; opacity: 0.55; }
+.run { margin-left: auto; display: flex; gap: 0.5rem; }
+.prov { padding: 0.65rem 1rem; border-top: 1px solid var(--rule); font-size: 0.84rem; color: var(--ink-2); margin: 0; max-width: none; }
+.prov strong { color: var(--ink); }
+
+/* sections */
+section.band { padding-block: clamp(3.5rem, 7vw, 6rem) 0; }
+.sec-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 1rem 3rem; align-items: end; margin-bottom: clamp(1.5rem, 3vw, 2.5rem); }
+.sec-head h2 { font-size: clamp(1.75rem, 3.2vw, 2.75rem); }
+.sec-head p { margin: 0; color: var(--ink-2); }
+.rule-top { border-top: 1px solid var(--ink); padding-top: 1rem; }
+
+/* model */
+.model { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 2rem 3rem; align-items: start; }
+.eq { font-family: var(--math); font-size: clamp(1.05rem, 1.5vw, 1.3rem); line-height: 1.5; padding: 1.25rem 1.25rem; background: var(--sheet); border: 1px solid var(--rule); overflow-x: auto; }
+.eq p { margin: 0 0 0.55rem; max-width: none; white-space: nowrap; }
+.eq p:last-child { margin: 0; }
+.eq var { font-style: italic; }
+.eq .b { font-weight: 700; font-style: normal; }
+.eq small { font-family: var(--sans); font-size: 0.72rem; color: var(--ink-2); display: block; letter-spacing: 0; white-space: normal; }
+.tabs { display: flex; border-bottom: 1px solid var(--ink); gap: 0; flex-wrap: wrap; }
+.tabs button {
+  font: 400 0.92rem/1 var(--sans); padding: 0.7rem 1rem; border: 1px solid transparent; border-bottom: 0; background: transparent;
+  color: var(--ink-2); cursor: pointer; margin-bottom: -1px; border-radius: 0;
+}
+.tabs button[aria-selected="true"] { color: var(--ink); font-weight: 700; border-color: var(--ink); background: var(--sheet); }
+.tabs button:hover { color: var(--ink); }
+.panel { background: var(--sheet); border: 1px solid var(--ink); border-top: 0; }
+.panel pre { margin: 0; padding: 1.1rem 1.25rem; overflow-x: auto; font-size: 0.82rem; line-height: 1.6; }
+.panel .src { margin: 0; padding: 0.6rem 1.25rem; border-top: 1px solid var(--rule); font-size: 0.8rem; color: var(--ink-2); max-width: none; }
+.params { width: 100%; border-collapse: collapse; font-size: 0.92rem; margin-top: 1.5rem; }
+.params th, .params td { text-align: left; padding: 0.45rem 0.75rem 0.45rem 0; border-bottom: 1px solid var(--rule); vertical-align: baseline; }
+.params th { font-weight: 400; color: var(--ink-2); }
+.params td { font-family: var(--mono); font-size: 0.85rem; white-space: nowrap; }
+.tok-k { color: var(--q2); } .tok-c { color: var(--ink-2); } .tok-n { color: var(--volt); }
+
+/* proofs */
+.ledger { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--ink); }
+.ledger li { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 0.5rem 2rem; padding: 1.1rem 0; border-bottom: 1px solid var(--rule); }
+.ledger h3 { font-size: 1.1rem; letter-spacing: -0.01em; margin-bottom: 0.3rem; }
+.ledger p { margin: 0; color: var(--ink-2); font-size: 0.95rem; }
+.ledger .val { font: 700 clamp(1.15rem, 1.8vw, 1.5rem)/1.2 var(--mono); align-self: center; }
+.ledger .val span { display: block; font: 400 0.8rem/1.4 var(--sans); color: var(--ink-2); margin-top: 0.3rem; }
+.proof-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 2rem 3rem; align-items: start; }
+figure { margin: 0; }
+figcaption { font-size: 0.85rem; color: var(--ink-2); margin-top: 0.6rem; max-width: 62ch; }
+.fig-frame { background: var(--sheet); border: 1px solid var(--rule); padding: 0.75rem; }
+.fig-frame img { width: 100%; }
+.sigma text { font: 400 11px var(--mono); fill: var(--ink-2); }
+.sigma .axis { stroke: var(--ink); stroke-width: 1; }
+.sigma .gl { stroke: var(--grid); stroke-width: 1; }
+.sigma .curve { fill: none; stroke: var(--q1); stroke-width: 2.25; }
+.sigma .floor { stroke: var(--ref); stroke-width: 1.25; stroke-dasharray: 5 4; }
+
+/* results */
+.table-wrap { overflow-x: auto; border-top: 1px solid var(--ink); }
+table.data { border-collapse: collapse; width: 100%; min-width: 38rem; font-size: 0.93rem; }
+table.data th, table.data td { padding: 0.65rem 1rem 0.65rem 0; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: top; }
+table.data thead th { font-weight: 700; font-size: 0.82rem; color: var(--ink-2); }
+table.data td.n { font-family: var(--mono); font-size: 0.86rem; white-space: nowrap; }
+table.data tr.hl td { background: var(--sheet); }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; margin-top: 2rem; }
+.wide-fig { margin-top: 2.5rem; display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 1.5rem 3rem; align-items: end; }
+.sub-h { font-size: 1.25rem; margin: 2.75rem 0 1rem; letter-spacing: -0.01em; }
+
+/* hardware */
+.hw { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr) minmax(0, 1.1fr); gap: 1.5rem 2.5rem; align-items: start; }
+.hw .photo img { width: 100%; aspect-ratio: 529 / 938; object-fit: cover; }
+.hw .cad img { width: 100%; aspect-ratio: 735 / 535; object-fit: cover; }
+dl.spec { margin: 0; border-top: 1px solid var(--ink); }
+dl.spec div { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); gap: 1rem; padding: 0.6rem 0; border-bottom: 1px solid var(--rule); }
+dl.spec dt { color: var(--ink-2); font-size: 0.9rem; }
+dl.spec dd { margin: 0; font-size: 0.95rem; }
+.split-lists { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem 3rem; margin-top: 2.5rem; }
+.split-lists h3 { font-size: 1.1rem; margin-bottom: 0.6rem; }
+.split-lists ul { margin: 0; padding-left: 1.1rem; }
+.split-lists li { margin-bottom: 0.45rem; max-width: 60ch; }
+
+/* firmware */
+.fw { display: grid; grid-template-columns: 15rem minmax(0, 1fr); border: 1px solid var(--ink); background: var(--sheet); }
+.fw-list { display: flex; flex-direction: column; border-right: 1px solid var(--ink); }
+.fw-list button {
+  text-align: left; padding: 0.95rem 1rem; border: 0; border-bottom: 1px solid var(--rule); background: transparent; color: var(--ink);
+  cursor: pointer; font: 400 0.9rem/1.35 var(--sans); border-radius: 0;
+}
+.fw-list button b { display: block; font-family: var(--mono); font-size: 0.84rem; }
+.fw-list button span { color: var(--ink-2); font-size: 0.82rem; }
+.fw-list button[aria-selected="true"] { background: var(--solid); color: var(--on-solid); }
+.fw-list button[aria-selected="true"] span { color: var(--on-solid); opacity: 0.8; }
+.fw-list button:not([aria-selected="true"]):hover { background: var(--grid); }
+.fw-panel { padding: 1.25rem 1.5rem; min-width: 0; }
+.fw-panel h3 { font-size: 1.3rem; margin-bottom: 0.5rem; }
+.fw-facts { display: flex; flex-wrap: wrap; gap: 0.4rem 1.5rem; font-size: 0.88rem; color: var(--ink-2); margin: 0.75rem 0 1rem; padding: 0; list-style: none; }
+.fw-facts b { color: var(--ink); font-weight: 700; }
+.fw-panel pre { margin: 0; padding: 1rem; overflow-x: auto; border: 1px solid var(--rule); background: var(--ground); font-size: 0.8rem; line-height: 1.6; }
+.fw-shared { margin-top: 1.25rem; font-size: 0.92rem; color: var(--ink-2); }
+
+/* reproduce + team */
+.repro { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 1.5rem 3rem; align-items: start; }
+.term { background: var(--sheet); border: 1px solid var(--ink); }
+.term pre { margin: 0; padding: 1rem 1.25rem; overflow-x: auto; font-size: 0.8rem; line-height: 1.6; }
+.term pre + pre { border-top: 1px solid var(--rule); color: var(--ink-2); }
+.team { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2rem 3rem; }
+.names { list-style: none; padding: 0; margin: 0; columns: 2; column-gap: 2rem; font-size: 1.1rem; }
+.names li { padding: 0.4rem 0; border-bottom: 1px solid var(--rule); break-inside: avoid; }
+.limits ul { padding-left: 1.1rem; margin: 0; }
+.limits li { margin-bottom: 0.5rem; }
+footer { margin-top: clamp(4rem, 8vw, 6.5rem); border-top: 1px solid var(--ink); padding-block: 1.5rem 2.5rem; font-size: 0.9rem; color: var(--ink-2); }
+footer .wrap { display: flex; flex-wrap: wrap; gap: 0.75rem 2rem; justify-content: space-between; }
+footer a { color: var(--ink); }
+
+@media (max-width: 1020px) {
+  .nav { display: none; }
+  .menu-btn { display: inline-flex; }
+  .nav.open { display: flex; position: absolute; top: 100%; left: 0; right: 0; flex-direction: column; gap: 0; background: var(--ground); border-bottom: 1px solid var(--ink); padding: 0.5rem var(--gut) 1rem; }
+  .nav.open a { display: block; padding: 0.6rem 0; font-size: 1rem; color: var(--ink); border-bottom: 1px solid var(--rule); }
+  .top .wrap { position: relative; }
+  .hero-row, .sec-head, .model, .proof-grid, .repro, .team, .wide-fig { grid-template-columns: minmax(0, 1fr); }
+  .hw { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr); }
+  .hw .specs { grid-column: 1 / -1; }
+}
+@media (max-width: 760px) {
+  .inst-body { grid-template-columns: minmax(0, 1fr); }
+  .ws { border-right: 0; border-bottom: 1px solid var(--rule); }
+  .traces { grid-template-rows: auto 11rem auto 7rem; }
+  .run { margin-left: 0; }
+  .ledger li { grid-template-columns: minmax(0, 1fr); }
+  .pair, .split-lists { grid-template-columns: minmax(0, 1fr); }
+  .fw { grid-template-columns: minmax(0, 1fr); }
+  .fw-list { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--ink); }
+  .fw-list button { flex: 0 0 auto; border-bottom: 0; border-right: 1px solid var(--rule); }
+  .fw-panel { padding: 1rem; }
+  .names { columns: 1; }
+  dl.spec div { grid-template-columns: minmax(0, 7.5rem) minmax(0, 1fr); }
+  .top-actions .label-long { display: none; }
+}
+@media (max-width: 480px) {
+  .top-actions a.btn { display: none; }
+  .nav.open .m-only { display: block; }
+  .ws svg { height: 19rem; }
+  .hw { grid-template-columns: minmax(0, 1fr); }
+  .mark span { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .btn, .seg button, .tabs button, .fw-list button { transition: background-color 160ms cubic-bezier(0.16, 1, 0.3, 1), color 160ms cubic-bezier(0.16, 1, 0.3, 1); }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <div class="wrap">
+    <a class="mark" href="#top">2-DOF arm control <span>/ GUC mechatronics</span></a>
+    <ul class="nav" id="nav">
+      <li><a href="#simulator">Simulator</a></li>
+      <li><a href="#model">Model</a></li>
+      <li><a href="#proofs">Proofs</a></li>
+      <li><a href="#results">Results</a></li>
+      <li><a href="#hardware">Hardware</a></li>
+      <li><a href="#firmware">Firmware</a></li>
+      <li><a href="#credits">Credits</a></li>
+      <li class="m-only"><a href="pdfjs/web/viewer.html?file=../../docs/Nonlinear_Control_2DOF_Arm.pdf">Paper (PDF)</a></li>
+      <li class="m-only"><a href="https://github.com/andrew-abdelmalak/2-dof-robotic-arm-control-system">GitHub repository</a></li>
+    </ul>
+    <div class="top-actions">
+      <a class="btn" href="pdfjs/web/viewer.html?file=../../docs/Nonlinear_Control_2DOF_Arm.pdf">Paper<span class="label-long">&nbsp;(PDF)</span></a>
+      <a class="btn" href="https://github.com/andrew-abdelmalak/2-dof-robotic-arm-control-system">GitHub</a>
+      <button class="btn icon-btn" id="theme" type="button" aria-pressed="false" aria-label="Dark theme">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg>
+      </button>
+      <button class="btn icon-btn menu-btn" id="menu" type="button" aria-expanded="false" aria-controls="nav" aria-label="Sections">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+<div id="top" class="wrap hero">
+  <div class="hero-row">
+    <h1>Computed&#8209;torque control of a two&#8209;link arm</h1>
+    <p class="lede">We modeled a 2-DOF planar arm with Euler-Lagrange dynamics, cancelled its nonlinear coupling with a computed-torque controller, checked controllability at 14,400 configurations, and wrote firmware for a 3D-printed prototype. The panel below runs that controller on our model, in your browser.</p>
+  </div>
+
+  <section class="inst" id="simulator" aria-label="Live simulation of the controller">
+    <div class="inst-body">
+      <div class="ws">
+        <svg id="ws" viewBox="-0.46 -0.46 0.92 0.92" role="img" aria-label="Arm workspace. The arm links, the target and the end-effector path are drawn here."></svg>
+        <p class="ws-hint" id="ws-hint">Drag the target, or focus it and use the arrow keys.</p>
+      </div>
+      <div class="traces">
+        <div class="trace-head"><b>Joint angles, rad</b>
+          <span class="key"><i style="border-color:var(--q1)"></i>q<sub>1</sub></span>
+          <span class="key"><i style="border-color:var(--q2)"></i>q<sub>2</sub></span>
+          <span class="key"><i class="dash" style="border-color:var(--ref)"></i>reference</span>
+        </div>
+        <div class="plot"><canvas id="cq" aria-label="Plot of joint angles q1 and q2 against time, with dashed references"></canvas></div>
+        <div class="trace-head"><b>Motor voltage, V</b>
+          <span class="key"><i style="border-color:var(--volt)"></i>V<sub>1</sub></span>
+          <span class="key"><i class="dash" style="border-color:var(--volt)"></i>V<sub>2</sub></span>
+          <span>axis rescales; the motors are limited to &plusmn;12 V</span>
+        </div>
+        <div class="plot"><canvas id="cv" aria-label="Plot of motor voltages V1 and V2 against time"></canvas></div>
+      </div>
+    </div>
+    <div class="readout" aria-live="off" id="readout">
+      <span>t <b id="r-t">0.00</b> s</span>
+      <span>q <b id="r-q">[0.000, 0.000]</b> rad</span>
+      <span>|e| <b id="r-e">0.000</b> rad</span>
+      <span>V <b id="r-v">[0.000, 0.000]</b> V</span>
+      <span id="r-settle">2% band: not yet</span>
+    </div>
+    <div class="controls">
+      <div class="ctl"><span class="ctl-label" id="l-mode">Reference</span>
+        <div class="seg" role="group" aria-labelledby="l-mode">
+          <button type="button" data-mode="step" aria-pressed="true">Step</button>
+          <button type="button" data-mode="circle" aria-pressed="false">Joint circle</button>
+        </div>
+      </div>
+      <div class="ctl"><span class="ctl-label" id="l-gain">Gains K<sub>p</sub>, K<sub>d</sub></span>
+        <div class="seg" role="group" aria-labelledby="l-gain">
+          <button type="button" data-gain="5,1" aria-pressed="false">5, 1</button>
+          <button type="button" data-gain="10,3" aria-pressed="false">10, 3</button>
+          <button type="button" data-gain="50,10" aria-pressed="true">50, 10</button>
+        </div>
+      </div>
+      <div class="ctl"><span class="ctl-label" id="l-ff">Feedforward q&#776;<sub>d</sub></span>
+        <div class="seg" role="group" aria-labelledby="l-ff">
+          <button type="button" data-ff="0" aria-pressed="true">Off</button>
+          <button type="button" data-ff="1" aria-pressed="false" disabled>On</button>
+        </div>
+      </div>
+      <div class="run">
+        <button class="btn solid" type="button" id="play" aria-pressed="false">Pause</button>
+        <button class="btn" type="button" id="restart">Restart</button>
+      </div>
+    </div>
+    <p class="prov"><strong>Simulation, not hardware data.</strong> This is a JavaScript port of our Python model and controller (<code>src/arm_control</code>, l<sub>1</sub> = l<sub>2</sub> = 0.20 m, g = 0, &plusmn;12 V limit), integrated with RK4 at 0.25 ms. It reproduces the repository's step results: 2% settling at 0.84 s for K<sub>p</sub> = 50, K<sub>d</sub> = 10. The Simulink default sets q&#776;<sub>d</sub> = 0 in circle mode; turning feedforward on is an option of the Python package.</p>
+  </section>
+</div>
+
+<section class="band" id="model" aria-labelledby="h-model">
+  <div class="wrap">
+    <div class="sec-head rule-top">
+      <h2 id="h-model">One law, three forms</h2>
+      <p>The arm's inertia changes with the elbow angle, and each joint pushes on the other. The controller uses the model to cancel both effects, so each joint error behaves like a separate spring and damper that we tune with two gains.</p>
+    </div>
+    <div class="model">
+      <div>
+        <div class="eq" role="group" aria-label="Model and control law">
+          <p><var class="b">M</var>(<var>q</var>) <var>q&#776;</var> + <var class="b">C</var>(<var>q</var>, <var>q&#775;</var>) <var>q&#775;</var> = <var class="b">B</var> <var>V</var> &minus; <var class="b">D</var> <var>q&#775;</var><small>Euler-Lagrange arm with DC gear-motor torque, horizontal plane (g = 0)</small></p>
+          <p><var>v</var> = <var>q&#776;</var><sub>d</sub> + <var>K</var><sub>p</sub> <var>e</var> + <var>K</var><sub>d</sub> <var>e&#775;</var>,&ensp; <var>e</var> = <var>q</var><sub>d</sub> &minus; <var>q</var><small>reference acceleration with PD feedback</small></p>
+          <p><var>V</var> = <var class="b">B</var><sup>&minus;1</sup> ( <var class="b">M</var>(<var>q</var>) <var>v</var> + <var class="b">C</var>(<var>q</var>, <var>q&#775;</var>) <var>q&#775;</var> + <var class="b">D</var> <var>q&#775;</var> )<small>computed-torque voltage, clipped to &plusmn;12 V</small></p>
+          <p><var>e&#776;</var> + <var>K</var><sub>d</sub> <var>e&#775;</var> + <var>K</var><sub>p</sub> <var>e</var> = 0<small>closed loop: two decoupled linear error channels</small></p>
+        </div>
+        <table class="params" aria-label="Model parameters">
+          <tbody>
+            <tr><th scope="row">Link lengths l<sub>1</sub>, l<sub>2</sub></th><td>0.200 m, 0.200 m</td></tr>
+            <tr><th scope="row">Centre of mass a<sub>1</sub>, a<sub>2</sub></th><td>51.62 mm, 5.04 mm</td></tr>
+            <tr><th scope="row">Mass, link + motor</th><td>52.59 g, 52.89 g</td></tr>
+            <tr><th scope="row">Inertia I<sub>1</sub>, I<sub>2</sub></th><td>9.428e-5, 2.188e-5 kg&middot;m&sup2;</td></tr>
+            <tr><th scope="row">Motor gain b, damping d</th><td>0.8 N&middot;m/V, 0.01 N&middot;m&middot;s/rad</td></tr>
+            <tr><th scope="row">det M(0)</th><td>5.172e-8 kg&sup2;&middot;m&#8308;</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div>
+        <div class="tabs" role="tablist" aria-label="Control law source">
+          <button type="button" role="tab" id="t-py" aria-controls="p-py" aria-selected="true">Python</button>
+          <button type="button" role="tab" id="t-cpp" aria-controls="p-cpp" aria-selected="false" tabindex="-1">C++ firmware</button>
+          <button type="button" role="tab" id="t-sl" aria-controls="p-sl" aria-selected="false" tabindex="-1">Simulink</button>
+        </div>
+        <div class="panel" role="tabpanel" id="p-py" aria-labelledby="t-py" tabindex="0">
+<pre><span class="tok-c"># src/arm_control/controllers.py, ComputedTorqueController.compute_voltage</span>
+err = q_d - q
+derr = dq_d - dq
+v_accel = ddq_ref + kp_mat @ err + kd_mat @ derr
+
+m_mat = mass_matrix(q, self.arm)
+c_mat = coriolis_matrix(q, dq, self.arm)
+g_vec = gravity_vector(q, self.arm)
+
+tau_des = m_mat @ v_accel + c_mat @ dq + g_vec
+voltage = np.linalg.solve(self.motor.b_matrix,
+                          tau_des + self.motor.d_matrix @ dq)
+<span class="tok-k">if</span> self.saturate:
+    voltage = np.clip(voltage, -self.motor.v_max, self.motor.v_max)</pre>
+          <p class="src">Used by the 25 pytest checks and by <code>python -m arm_control</code>.</p>
+        </div>
+        <div class="panel" role="tabpanel" id="p-cpp" aria-labelledby="t-cpp" tabindex="0" hidden>
+<pre><span class="tok-c">// arduino/nonlinear_trajectory/nonlinear_trajectory.ino, MOVE mode</span>
+qd    = q0 + (qf - q0) * (<span class="tok-n">3</span>*s*s - <span class="tok-n">2</span>*s*s*s);
+dq_d  = (<span class="tok-n">6</span>*(qf - q0)/Ttraj) * (s - s*s);
+ddq_d = (<span class="tok-n">6</span>*(qf - q0)/(Ttraj*Ttraj)) * (<span class="tok-n">1</span> - <span class="tok-n">2</span>*s);
+
+<span class="tok-k">float</span> e  = qd - q;
+<span class="tok-k">float</span> ed = dq_d - dq;
+
+<span class="tok-k">float</span> v = ddq_d + Kp_move*e + Kd_move*ed;
+V = (M_eff*v + d1*dq) / b1;</pre>
+          <p class="src">On the microcontroller each joint uses its own effective inertia, so the coupling terms drop out. The loop runs no faster than every 2 ms.</p>
+        </div>
+        <div class="panel" role="tabpanel" id="p-sl" aria-labelledby="t-sl" tabindex="0" hidden>
+          <figure style="padding:1rem 1.25rem 0">
+            <img src="assets/stateflow-modes.jpg" width="727" height="323" loading="lazy" alt="Stateflow chart ModeManager with three states, OFF, POSITION and CIRCLE, and the transitions between them.">
+          </figure>
+          <p class="src">In <code>matlab/Advanced_trial.slx</code> a Stateflow chart switches between OFF, POS (step to q<sub>d</sub>) and CIRCLE (q<sub>d1</sub> = 0.3 cos 0.5t, q<sub>d2</sub> = 0.3 sin 0.5t rad), and the Controller block applies the same law.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="proofs" aria-labelledby="h-proofs">
+  <div class="wrap">
+    <div class="sec-head rule-top">
+      <h2 id="h-proofs">What we proved before tuning</h2>
+      <p>We checked that the model can be steered and stabilized everywhere in the workspace. Each result runs in MATLAB, GNU Octave and Python, and the Python checks run in CI.</p>
+    </div>
+    <div class="proof-grid">
+      <ol class="ledger">
+        <li>
+          <div><h3>Linear controllability and observability</h3><p>Linearized at q = 0, q&#775; = 0, Kalman rank test.</p></div>
+          <div class="val">4 of 4<span>rank of both matrices</span></div>
+        </li>
+        <li>
+          <div><h3>Pole placement and a Lyapunov certificate</h3><p>Closed-loop poles at &minus;4, &minus;5, &minus;6, &minus;7. P solves A<sub>cl</sub><sup>T</sup>P + PA<sub>cl</sub> = &minus;I. From x(0) = [0.1, &minus;0.08, 0.05, &minus;0.03], the nonlinear model reaches <span style="white-space:nowrap">|x| = 3.59e-9</span> at 5 s.</p></div>
+          <div class="val">P &gt; 0<span>eig(P) = 0.0427, 0.0518, 1.4586, 1.6716 (Python)</span></div>
+        </li>
+        <li>
+          <div><h3>Nonlinear controllability</h3><p>Rank of [g<sub>1</sub>, g<sub>2</sub>, [f, g<sub>1</sub>], [f, g<sub>2</sub>]] on a 120 by 120 grid over q<sub>1</sub>, q<sub>2</sub> in [&minus;&pi;, &pi;].</p></div>
+          <div class="val">14,400 / 14,400<span>full rank, 0 singular configurations</span></div>
+        </li>
+      </ol>
+      <figure>
+        <div class="fig-frame">
+          <svg class="sigma" viewBox="0 0 600 240" role="img" aria-labelledby="sig-t">
+            <title id="sig-t">Smallest singular value of the Lie-bracket matrix against elbow angle q2. It is lowest, 322.29, at q2 = 0 and highest, 352.89, at q2 = plus or minus pi. It never approaches zero.</title>
+            <line class="gl" x1="56" y1="44.9" x2="584" y2="44.9"/><line class="gl" x1="56" y1="99.6" x2="584" y2="99.6"/><line class="gl" x1="56" y1="154.4" x2="584" y2="154.4"/>
+            <line class="axis" x1="56" y1="200" x2="584" y2="200"/><line class="axis" x1="56" y1="16" x2="56" y2="200"/>
+            <text x="50" y="48.9" text-anchor="end">355</text><text x="50" y="103.6" text-anchor="end">340</text><text x="50" y="158.4" text-anchor="end">325</text>
+            <text x="56" y="218" text-anchor="middle">&minus;&pi;</text><text x="320" y="218" text-anchor="middle">0</text><text x="584" y="218" text-anchor="middle">&pi;</text>
+            <text x="320" y="236" text-anchor="middle">elbow angle q2, rad</text>
+            <line class="floor" x1="56" y1="170.2" x2="584" y2="170.2"/>
+            <text x="330" y="188">min 322.29 at q2 = 0</text>
+            <polyline class="curve" points="56.0,45.1 60.4,45.2 64.9,45.5 69.3,45.9 73.7,46.6 78.2,47.4 82.6,48.4 87.1,49.6 91.5,50.9 95.9,52.5 100.4,54.2 104.8,56.0 109.2,58.0 113.7,60.1 118.1,62.4 122.6,64.8 127.0,67.3 131.4,70.0 135.9,72.7 140.3,75.6 144.7,78.5 149.2,81.5 153.6,84.6 158.1,87.7 162.5,90.9 166.9,94.1 171.4,97.4 175.8,100.7 180.2,104.0 184.7,107.3 189.1,110.6 193.5,113.9 198.0,117.2 202.4,120.4 206.9,123.6 211.3,126.7 215.7,129.8 220.2,132.9 224.6,135.8 229.0,138.7 233.5,141.4 237.9,144.1 242.4,146.7 246.8,149.2 251.2,151.5 255.7,153.8 260.1,155.9 264.5,157.9 269.0,159.7 273.4,161.4 277.8,163.0 282.3,164.4 286.7,165.7 291.2,166.8 295.6,167.8 300.0,168.6 304.5,169.2 308.9,169.7 313.3,170.0 317.8,170.2 322.2,170.2 326.7,170.0 331.1,169.7 335.5,169.2 340.0,168.6 344.4,167.8 348.8,166.8 353.3,165.7 357.7,164.4 362.2,163.0 366.6,161.4 371.0,159.7 375.5,157.9 379.9,155.9 384.3,153.8 388.8,151.5 393.2,149.2 397.6,146.7 402.1,144.1 406.5,141.4 411.0,138.7 415.4,135.8 419.8,132.9 424.3,129.8 428.7,126.7 433.1,123.6 437.6,120.4 442.0,117.2 446.5,113.9 450.9,110.6 455.3,107.3 459.8,104.0 464.2,100.7 468.6,97.4 473.1,94.1 477.5,90.9 481.9,87.7 486.4,84.6 490.8,81.5 495.3,78.5 499.7,75.6 504.1,72.7 508.6,70.0 513.0,67.3 517.4,64.8 521.9,62.4 526.3,60.1 530.8,58.0 535.2,56.0 539.6,54.2 544.1,52.5 548.5,50.9 552.9,49.6 557.4,48.4 561.8,47.4 566.3,46.6 570.7,45.9 575.1,45.5 579.6,45.2 584.0,45.1"/>
+          </svg>
+        </div>
+        <figcaption>Smallest singular value of the Lie-bracket matrix across the elbow angle, computed with the repository's <code>nonlinear_lie_controllability</code>. It does not depend on q<sub>1</sub>, so one slice shows the whole grid. The value stays above 322, far from the zero that would mark a singular configuration.</figcaption>
+      </figure>
+    </div>
+    <figure class="wide-fig">
+      <div class="fig-frame"><img src="assets/pole-placement-response.jpg" width="1118" height="727" loading="lazy" alt="Three stacked MATLAB plots over 5 seconds: joint angles start at 0.1 and minus 0.08 rad and converge to zero by about 1.5 s, joint velocities decay to zero, and control voltages settle near zero."></div>
+      <figcaption>Nonlinear arm under the pole-placement state feedback, from <code>matlab/check_controllability.m</code>. Angles, velocities and voltages all settle to zero within about 1.5 s.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="band" id="results" aria-labelledby="h-results">
+  <div class="wrap">
+    <div class="sec-head rule-top">
+      <h2 id="h-results">Simulation results</h2>
+      <p>Higher gains settle faster and track tighter, at the cost of more voltage and more sensitivity to encoder noise. Every number here comes from simulation, Simulink or the Python package, not from the bench.</p>
+    </div>
+    <div class="table-wrap">
+      <table class="data">
+        <caption class="sub-h" style="text-align:left;margin-top:0.25rem">Step from q = [0, 0] to q<sub>d</sub> = [0.5, 0.5] rad</caption>
+        <thead><tr><th scope="col">K<sub>p</sub>, K<sub>d</sub></th><th scope="col">2% settling</th><th scope="col">Overshoot</th><th scope="col">Steady-state error</th><th scope="col">Damping</th></tr></thead>
+        <tbody>
+          <tr><td class="n">5, 1</td><td class="n">7.57 s</td><td class="n">0.243 rad</td><td class="n">3.15e-3 rad</td><td>&zeta; = 0.22, light damping and low effort</td></tr>
+          <tr><td class="n">10, 3</td><td class="n">2.62 s</td><td class="n">0.092 rad</td><td class="n">1.04e-7 rad</td><td>&zeta; = 0.47</td></tr>
+          <tr class="hl"><td class="n">50, 10</td><td class="n">0.85 s</td><td class="n">0.0216 rad</td><td class="n">7.88e-11 rad</td><td>&zeta; = 0.71, default in <code>init_params.m</code>; K<sub>d</sub> = 14.14 would remove the overshoot</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="table-wrap" style="margin-top:2rem">
+      <table class="data">
+        <caption class="sub-h" style="text-align:left;margin-top:0.25rem">Joint-space circle, R = 0.3 rad, &omega; = 0.5 rad/s, q&#776;<sub>d</sub> = 0</caption>
+        <thead><tr><th scope="col">K<sub>p</sub>, K<sub>d</sub></th><th scope="col">Amplitude error</th><th scope="col">Phase lag</th><th scope="col">Start-up</th></tr></thead>
+        <tbody>
+          <tr><td class="n">5, 1</td><td class="n">5.43%</td><td class="n">0.0068 rad</td><td>q<sub>1</sub> overshoots to 0.398 rad at 1.32 s, then settles onto the circle in about 3 s</td></tr>
+          <tr class="hl"><td class="n">50, 10</td><td class="n">0.498%</td><td class="n">0.0005 rad</td><td>Locks onto the reference within 1.5 s</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="pair">
+      <figure>
+        <div class="fig-frame"><img src="assets/circle-low-gains.jpg" width="692" height="462" loading="lazy" alt="Simulink scope, low gains: measured joint angle rises past the dashed reference to about 0.37 rad near 1.6 s before settling onto the sinusoid."></div>
+        <figcaption>Low gains, K<sub>p</sub> = 5, K<sub>d</sub> = 1. Simulink scope from <code>Advanced_trial.slx</code>.</figcaption>
+      </figure>
+      <figure>
+        <div class="fig-frame"><img src="assets/circle-tuned-gains.jpg" width="693" height="465" loading="lazy" alt="Simulink scope, tuned gains: both joint angles follow their dashed sinusoidal references closely after a short start-up, over 15 seconds."></div>
+        <figcaption>Tuned gains, K<sub>p</sub> = 50, K<sub>d</sub> = 10. Both joints sit on their references after the start-up.</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="hardware" aria-labelledby="h-hw">
+  <div class="wrap">
+    <div class="sec-head rule-top">
+      <h2 id="h-hw">The prototype</h2>
+      <p>We designed the links in SolidWorks, following the open HardwareX arm by Benitez et al. (2020) and adapting it for DC gear motors, then printed them in PLA+ and wired the motors through an L298N driver.</p>
+    </div>
+    <div class="hw">
+      <figure class="photo">
+        <img src="assets/prototype.jpg" width="529" height="938" loading="lazy" alt="The assembled arm on a bench: a black lower link and a green upper link, two cylindrical gear motors at the joints, and an Arduino with an L298N driver board wired beside it.">
+        <figcaption>The assembled prototype, the only photo of the real arm.</figcaption>
+      </figure>
+      <figure class="cad">
+        <img src="assets/cad-assembly.jpg" width="735" height="535" loading="lazy" alt="SolidWorks render of the arm: grey lower link and green upper link with a motor housing at each joint.">
+        <figcaption>SolidWorks assembly of the same two links.</figcaption>
+      </figure>
+      <div class="specs">
+        <dl class="spec">
+          <div><dt>Motors</dt><dd>Two 25GA370 gear motors, 12 V, 200 RPM no-load, 0.44 N&middot;m stall (vendor data)</dd></div>
+          <div><dt>Gear ratio</dt><dd>44.727:1 measured on the bench (50:1 nominal)</dd></div>
+          <div><dt>Encoders</dt><dd>11 PPR Hall, read in 4x quadrature: 44 &times; 44.727 = 1968 counts/rev, 0.183&deg; per count</dd></div>
+          <div><dt>Driver</dt><dd>L298N dual H-bridge, 8-bit PWM, commands clipped at &plusmn;12 V</dd></div>
+          <div><dt>Controllers</dt><dd>Arduino AVR (Mega 2560, Uno) and ESP32</dd></div>
+          <div><dt>Links</dt><dd>PLA+, 5.14 g and 5.44 g in CAD, 4 mm D-shaft couplers</dd></div>
+        </dl>
+      </div>
+    </div>
+    <div class="split-lists">
+      <div>
+        <h3>Verified on the bench</h3>
+        <ul>
+          <li>Open-loop motor tests on both joints.</li>
+          <li>Encoder calibration, which gave the measured 44.727:1 ratio and 1968 counts/rev.</li>
+          <li>Closed-loop execution of the firmware sketches on the prototype.</li>
+          <li>All four sketches compile for Arduino Mega 2560 in CI.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Not recorded</h3>
+        <ul>
+          <li>No video of the arm moving and no logged encoder traces survive, so this page reports no hardware tracking error.</li>
+          <li>Gearbox stiction and backlash are not in the model. The firmware works around stiction with a 1 V to 2 V dead-zone kick.</li>
+          <li>The bench sketches use tuned constants that differ from the CAD model, listed per sketch below.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="firmware" aria-labelledby="h-fw">
+  <div class="wrap">
+    <div class="sec-head rule-top">
+      <h2 id="h-fw">Four firmware sketches</h2>
+      <p>Each sketch tests one idea on the hardware. They share the encoder scale, the 2 ms minimum loop period, finite-difference velocity and the &plusmn;12 V clip. Constants were tuned on the bench, so they differ between sketches.</p>
+    </div>
+    <div class="fw">
+      <div class="fw-list" role="tablist" aria-label="Firmware sketches" aria-orientation="vertical" id="fw-list"></div>
+      <div class="fw-panel" role="tabpanel" id="fw-panel" tabindex="0"></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="reproduce" aria-labelledby="h-repro">
+  <div class="wrap">
+    <div class="repro rule-top">
+      <div>
+        <h2 id="h-repro" style="font-size:clamp(1.75rem,3.2vw,2.75rem);margin-bottom:1rem">Run it without MATLAB</h2>
+        <p>The Python package reproduces the model, the proofs and the simulations above. It needs Python 3.11 or newer and <code>uv</code>. The Octave scripts and the Arduino builds run the same way in CI.</p>
+        <p><a class="btn" href="https://github.com/andrew-abdelmalak/2-dof-robotic-arm-control-system#quick-start">Quick start on GitHub</a></p>
+      </div>
+      <div class="term">
+<pre>git clone https://github.com/andrew-abdelmalak/2-dof-robotic-arm-control-system.git
+cd 2-dof-robotic-arm-control-system
+uv sync
+uv run python -m arm_control
+uv run pytest -v        <span class="tok-c"># 25 passed</span></pre>
+<pre>Linear controllability rank = 4/4, observability rank = 4/4
+Lyapunov P eigenvalues = [0.04273 0.05177 1.45864 1.67155]
+Lie-bracket grid (14400 pts): singular=0, min_sv=322.2941
+POS step (0.5, 0.5) [Kp=50, Kd=10]: ts=0.84s, overshoot=2.1605e-02 rad
+CIRCLE [Kp=50, Kd=10]: amp_err=0.498%, phase_err=0.00050 rad
+CIRCLE [Kp=5, Kd=1]: peak_q1=0.3979 rad at t=1.32s, amp_err=5.43%</pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="credits" aria-labelledby="h-credits">
+  <div class="wrap">
+    <div class="team rule-top">
+      <div>
+        <h2 id="h-credits" style="font-size:clamp(1.75rem,3.2vw,2.75rem);margin-bottom:1rem">Credits</h2>
+        <p>Six of us built this together at the German University in Cairo.</p>
+        <ul class="names">
+          <li>Ahmed Mostafa</li><li><a href="https://github.com/andrew-abdelmalak">Andrew Abdelmalak</a></li><li><a href="https://github.com/Hazim-Ashraf">Hazim Alwakad</a></li>
+          <li>Mazen Amr</li><li><a href="https://github.com/SamirYacoub">Samir Yacoub</a></li><li>Youssef Youssry</li>
+        </ul>
+        <p style="margin-top:1.25rem">We thank Prof. Ayman A. El-Badawy and Eng. Karim Abdelsalam for their guidance.</p>
+      </div>
+      <div class="limits">
+        <h3 style="font-size:1.25rem;margin-bottom:0.8rem">Limits we know about</h3>
+        <ul>
+          <li>The model and simulations are planar with g = 0. The gravity term exists in the code but was not used.</li>
+          <li>Finite-difference velocity at 2 ms amplifies the 0.183&deg; encoder quantization; smoothing or finer encoders would help.</li>
+          <li>The gains assume an exact model. Friction compensation or adaptive control would handle parameter error better.</li>
+        </ul>
+        <p style="margin-top:1.5rem"><a class="btn solid" href="pdfjs/web/viewer.html?file=../../docs/Nonlinear_Control_2DOF_Arm.pdf">Read the paper (PDF, 5 pages)</a></p>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>2-DOF Robotic Arm Control System. Code under the MIT License.</span>
+    <span><a href="https://github.com/andrew-abdelmalak/2-dof-robotic-arm-control-system">Repository</a> &middot; <a href="https://github.com/andrew-abdelmalak/2-dof-robotic-arm-control-system/releases">Releases</a> &middot; <a href="https://github.com/andrew-abdelmalak">Andrew Abdelmalak on GitHub</a></span>
+  </div>
+</footer>
+
+<script>
+(function () {
+  "use strict";
+  var root = document.documentElement;
+  var reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /* theme */
+  var themeBtn = document.getElementById("theme");
+  function syncTheme() {
+    var dark = root.dataset.theme === "dark";
+    themeBtn.setAttribute("aria-pressed", String(dark));
+    if (window.armRedraw) window.armRedraw();
+  }
+  themeBtn.addEventListener("click", function () {
+    root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+    try { localStorage.setItem("arm-theme", root.dataset.theme); } catch (e) {}
+    syncTheme();
+  });
+  syncTheme();
+
+  /* mobile menu */
+  var menu = document.getElementById("menu"), nav = document.getElementById("nav");
+  menu.addEventListener("click", function () {
+    var open = nav.classList.toggle("open");
+    menu.setAttribute("aria-expanded", String(open));
+  });
+  nav.addEventListener("click", function (e) {
+    if (e.target.tagName === "A") { nav.classList.remove("open"); menu.setAttribute("aria-expanded", "false"); }
+  });
+
+  /* tabs with arrow keys */
+  function tabs(list, onSelect) {
+    var btns = Array.prototype.slice.call(list.querySelectorAll('[role="tab"]'));
+    function select(i, focus) {
+      btns.forEach(function (b, j) {
+        var on = i === j, p = document.getElementById(b.getAttribute("aria-controls"));
+        b.setAttribute("aria-selected", String(on));
+        b.tabIndex = on ? 0 : -1;
+        if (p) p.hidden = false;
+      });
+      btns.forEach(function (b, j) {
+        var p = document.getElementById(b.getAttribute("aria-controls"));
+        if (p && p !== document.getElementById(btns[i].getAttribute("aria-controls"))) p.hidden = true;
+      });
+      if (focus) btns[i].focus();
+      if (onSelect) onSelect(i);
+    }
+    btns.forEach(function (b, i) {
+      b.addEventListener("click", function () { select(i, false); });
+      b.addEventListener("keydown", function (e) {
+        var k = e.key, n = btns.length;
+        if (k === "ArrowRight" || k === "ArrowDown") { e.preventDefault(); select((i + 1) % n, true); }
+        if (k === "ArrowLeft" || k === "ArrowUp") { e.preventDefault(); select((i - 1 + n) % n, true); }
+        if (k === "Home") { e.preventDefault(); select(0, true); }
+        if (k === "End") { e.preventDefault(); select(n - 1, true); }
+      });
+    });
+    return select;
+  }
+  tabs(document.querySelector('.tabs[role="tablist"]'));
+
+  /* firmware inspector: facts from arduino/*.ino and the CI compile log */
+  var sketches = [
+    { id: "joint_space", what: "Joint-space circle", title: "Joint-space circle with decoupled computed torque",
+      body: "Both joints follow q1d = R cos(wt), q2d = R sin(wt) with R = 60° and w = 1.5 rad/s, including the reference acceleration. A small dead-zone kick helps the motors break stiction when they are nearly still.",
+      facts: [["Board", "Arduino AVR, Port C pin-change interrupt on A4/A5"], ["Gains", "Kp = 8000 / 20000, Kd = 500"], ["Dead zone", "V_DEAD = 1 V"], ["AVR build", "8376 B flash, 331 B RAM"]],
+      code: "float v1 = ddq1d + Kp1 * (q1d - q1) + Kd1 * (dq1d - dq1);\nfloat v2 = ddq2d + Kp2 * (q2d - q2) + Kd2 * (dq2d - dq2);\n\nfloat V1 = (M1 * v1 + d1 * dq1) / b1;\nfloat V2 = (M2 * v2 + d2 * dq2) / b2;\n\nV1 = applyDeadZone(V1, dq1, dq1d);\nV2 = applyDeadZone(V2, dq2, dq2d);",
+      note: "Uses bench-tuned effective masses (m1 = 1.11 kg, m2 = 1.109 kg) instead of the CAD values." },
+    { id: "end_effector_circle", what: "Cartesian circle via IK", title: "End-effector circle through inverse kinematics",
+      body: "The tip traces a 0.04 m circle centred at (0.18, 0) m at 2 rad/s. Each loop solves the two-link inverse kinematics in closed form, then applies the computed-torque PD law per joint.",
+      facts: [["Board", "ESP32, with an AVR shim for CI"], ["Geometry", "l1 = 0.12 m, l2 = 0.15 m"], ["Gains", "Kp = 200 / 800, Kd = 5 / 10"], ["AVR build", "9192 B flash, 438 B RAM"]],
+      code: "float cos_q2 = (xd*xd + yd*yd - l1*l1 - l2*l2) / (2*l1*l2);\ncos_q2 = constrain(cos_q2, -1.0, 1.0);\n\nq2d = atan2(sqrt(1.0 - cos_q2*cos_q2), cos_q2);\nq1d = atan2(yd, xd) - atan2(l2*sin(q2d), l1 + l2*cos(q2d));",
+      note: "Encoder 2 counts on a single rising edge to work around noise on that channel. The Python package checks this IK round trip to 5.7e-17 m." },
+    { id: "nonlinear_trajectory", what: "1-DOF cubic move and hold", title: "Serial-commanded cubic move, then dead-zone hold",
+      body: "Send T followed by an angle in degrees over serial. The joint follows a rest-to-rest cubic s = 3τ² - 2τ³ over 1.5 s with computed torque (MOVE), then holds with PD plus a dead-zone kick (HOLD).",
+      facts: [["Board", "Arduino AVR"], ["MOVE gains", "Kp = 50, Kd = 10"], ["HOLD gains", "Kp = 30, Kd = 4"], ["Dead zone", "V_DEAD = 2 V"], ["AVR build", "8014 B flash, 334 B RAM"]],
+      code: "V = Kp_hold*e + Kd_hold*ed;\n\nif (fabs(e) > 0.5 * DEG_TO_RAD && fabs(V) < V_DEAD) {\n  V = copysign(V_DEAD, V);\n}",
+      note: "Single joint with m1 = 0.119 kg and a1 = 0.08162 m tuned on the bench." },
+    { id: "nonlinear_trajectory_alt", what: "2-DOF cubic move and hold", title: "Two-joint version of the cubic move",
+      body: "The same MOVE and HOLD sequence for both joints, commanded with two angles. We kept it as an experimental variant.",
+      facts: [["Board", "ESP32, with an AVR shim for CI"], ["MOVE gains", "Kp = 50, Kd = 10"], ["HOLD gains", "Kp = 30, Kd = 4"], ["AVR build", "9066 B flash, 354 B RAM"]],
+      code: "V1 = ddq1_d + Kp_move*(q1_d-q1) + Kd_move*(dq1_d-dq1);\nV2 = ddq2_d + Kp_move*(q2_d-q2) + Kd_move*(dq2_d-dq2);",
+      note: "In MOVE this variant sends the PD acceleration straight out as voltage, without the inertia and motor-gain scaling the other sketches use." }
+  ];
+  var list = document.getElementById("fw-list"), panel = document.getElementById("fw-panel");
+  function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
+  sketches.forEach(function (s, i) {
+    var b = document.createElement("button");
+    b.type = "button"; b.setAttribute("role", "tab"); b.id = "fw-t-" + i;
+    b.setAttribute("aria-controls", "fw-panel");
+    b.innerHTML = "<b>" + s.id + "</b><span>" + s.what + "</span>";
+    list.appendChild(b);
+  });
+  tabs(list, function (i) {
+    var s = sketches[i];
+    panel.setAttribute("aria-labelledby", "fw-t-" + i);
+    panel.innerHTML = "<h3>" + s.title + "</h3><p>" + s.body + "</p><ul class=\"fw-facts\">" +
+      s.facts.map(function (f) { return "<li>" + f[0] + " <b>" + f[1] + "</b></li>"; }).join("") +
+      "</ul><pre><span class=\"tok-c\">// arduino/" + s.id + "/" + s.id + ".ino</span>\n" + esc(s.code) + "</pre><p class=\"fw-shared\">" + s.note + "</p>";
+  })(0, false);
+
+  /* ---------- simulator: port of src/arm_control ---------- */
+  var P = { l1: 0.2, l2: 0.2, a1: 0.05162, a2: 0.00504, m1: 5.14e-3 + 47.45e-3, m2: 5.44e-3 + 47.45e-3,
+    I1: 80234.34e-9 + 2 * 7024.83e-9, I2: 14850.27e-9 + 7024.83e-9, b: 0.8, d: 0.01, vmax: 12 };
+  function massM(q2) {
+    var c2 = Math.cos(q2);
+    return [P.I1 + P.I2 + P.m1 * P.a1 * P.a1 + P.m2 * (P.l1 * P.l1 + P.a2 * P.a2 + 2 * P.l1 * P.a2 * c2),
+      P.I2 + P.m2 * (P.a2 * P.a2 + P.l1 * P.a2 * c2), P.I2 + P.m2 * P.a2 * P.a2];
+  }
+  function cor(q2, dq1, dq2) {
+    var h = P.m2 * P.l1 * P.a2 * Math.sin(q2);
+    return [-h * dq2 * dq1 - h * (dq1 + dq2) * dq2, h * dq1 * dq1];
+  }
+  function clip(v) { return Math.max(-P.vmax, Math.min(P.vmax, v)); }
+  function volt(x, r, kp, kd) {
+    var v1 = r[4] + kp * (r[0] - x[0]) + kd * (r[2] - x[2]);
+    var v2 = r[5] + kp * (r[1] - x[1]) + kd * (r[3] - x[3]);
+    var m = massM(x[1]), c = cor(x[1], x[2], x[3]);
+    return [clip((m[0] * v1 + m[1] * v2 + c[0] + P.d * x[2]) / P.b), clip((m[1] * v1 + m[2] * v2 + c[1] + P.d * x[3]) / P.b)];
+  }
+  function deriv(x, V) {
+    var m = massM(x[1]), c = cor(x[1], x[2], x[3]);
+    var r1 = P.b * V[0] - P.d * x[2] - c[0], r2 = P.b * V[1] - P.d * x[3] - c[1];
+    var det = m[0] * m[2] - m[1] * m[1];
+    return [x[2], x[3], (m[2] * r1 - m[1] * r2) / det, (m[0] * r2 - m[1] * r1) / det];
+  }
+  function rk4(x, t, h, refAt, kp, kd) {
+    function f(s, tt) { return deriv(s, volt(s, refAt(tt), kp, kd)); }
+    function add(a, k, s) { return [a[0] + s * k[0], a[1] + s * k[1], a[2] + s * k[2], a[3] + s * k[3]]; }
+    var k1 = f(x, t), k2 = f(add(x, k1, h / 2), t + h / 2), k3 = f(add(x, k2, h / 2), t + h / 2), k4 = f(add(x, k3, h), t + h);
+    return [0, 1, 2, 3].map(function (i) { return x[i] + h / 6 * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]); });
+  }
+  function ik(x, y) {
+    var c2 = (x * x + y * y - P.l1 * P.l1 - P.l2 * P.l2) / (2 * P.l1 * P.l2);
+    c2 = Math.max(-1, Math.min(1, c2));
+    var q2 = Math.atan2(Math.sqrt(1 - c2 * c2), c2);
+    return [Math.atan2(y, x) - Math.atan2(P.l2 * Math.sin(q2), P.l1 + P.l2 * Math.cos(q2)), q2];
+  }
+  function fk(q1, q2) {
+    return [P.l1 * Math.cos(q1), P.l1 * Math.sin(q1), P.l1 * Math.cos(q1) + P.l2 * Math.cos(q1 + q2), P.l1 * Math.sin(q1) + P.l2 * Math.sin(q1 + q2)];
+  }
+
+  var S = { mode: "step", kp: 50, kd: 10, ff: false, target: [0.5, 0.5], running: !reduce, x: [0, 0, 0, 0], t: 0, hist: [], lastOut: 0 };
+  var H = 0.00025, WINDOW = 10, SAMPLE = 0.02, lastSample = -1;
+  function refAt(t) {
+    if (S.mode === "step") return [S.target[0], S.target[1], 0, 0, 0, 0];
+    var R = 0.3, w = 0.5, c = Math.cos(w * t), s = Math.sin(w * t);
+    return [R * c, R * s, -R * w * s, R * w * c, S.ff ? -R * w * w * c : 0, S.ff ? -R * w * w * s : 0];
+  }
+  function reset() { S.x = [0, 0, 0, 0]; S.t = 0; S.hist = []; lastSample = -1; S.lastOut = 0; trail = []; record(); }
+  function record() {
+    var r = refAt(S.t), V = volt(S.x, r, S.kp, S.kd);
+    S.hist.push({ t: S.t, q1: S.x[0], q2: S.x[1], r1: r[0], r2: r[1], v1: V[0], v2: V[1] });
+    if (S.mode === "step" && (Math.abs(S.x[0] - r[0]) > 0.02 * Math.abs(r[0]) || Math.abs(S.x[1] - r[1]) > 0.02 * Math.abs(r[1]))) S.lastOut = S.t;
+    var tip = fk(S.x[0], S.x[1]); trail.push([tip[2], tip[3]]); if (trail.length > 400) trail.shift();
+  }
+  function advance(dt) {
+    var end = S.t + dt;
+    while (S.t < end - 1e-12) {
+      S.x = rk4(S.x, S.t, H, refAt, S.kp, S.kd); S.t += H;
+      if (S.t - lastSample >= SAMPLE - 1e-9) { lastSample = S.t; record(); }
+    }
+  }
+
+  /* workspace drawing */
+  var NS = "http://www.w3.org/2000/svg", ws = document.getElementById("ws");
+  function el(tag, attrs, parent) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); (parent || ws).appendChild(e); return e; }
+  var g = el("g", { transform: "scale(1,-1)" });
+  el("circle", { cx: 0, cy: 0, r: 0.4, fill: "none", stroke: "var(--rule)", "stroke-width": 0.002, "stroke-dasharray": "0.012 0.01" }, g);
+  el("line", { x1: -0.44, y1: 0, x2: 0.44, y2: 0, stroke: "var(--grid)", "stroke-width": 0.0018 }, g);
+  el("line", { x1: 0, y1: -0.44, x2: 0, y2: 0.44, stroke: "var(--grid)", "stroke-width": 0.0018 }, g);
+  var refPath = el("polyline", { fill: "none", stroke: "var(--ref)", "stroke-width": 0.0025, "stroke-dasharray": "0.01 0.008", points: "" }, g);
+  var trailEl = el("polyline", { fill: "none", stroke: "var(--q1)", "stroke-width": 0.003, "stroke-linejoin": "round", opacity: 0.85, points: "" }, g);
+  var link1 = el("line", { stroke: "var(--ink)", "stroke-width": 0.022, "stroke-linecap": "round" }, g);
+  var link2 = el("line", { stroke: "var(--q1)", "stroke-width": 0.016, "stroke-linecap": "round" }, g);
+  el("rect", { x: -0.035, y: -0.035, width: 0.07, height: 0.07, fill: "var(--sheet)", stroke: "var(--ink)", "stroke-width": 0.004 }, g);
+  var j2 = el("circle", { r: 0.018, fill: "var(--sheet)", stroke: "var(--ink)", "stroke-width": 0.004 }, g);
+  var tipEl = el("circle", { r: 0.009, fill: "var(--q1)" }, g);
+  var tgt = el("g", { tabindex: 0, role: "slider", "aria-label": "Target position for the step", "aria-valuetext": "", style: "cursor:grab;outline:none" }, g);
+  el("circle", { r: 0.028, fill: "transparent", stroke: "var(--ref)", "stroke-width": 0.004 }, tgt);
+  el("line", { x1: -0.042, y1: 0, x2: 0.042, y2: 0, stroke: "var(--ref)", "stroke-width": 0.003 }, tgt);
+  el("line", { x1: 0, y1: -0.042, x2: 0, y2: 0.042, stroke: "var(--ref)", "stroke-width": 0.003 }, tgt);
+  var focusRing = el("circle", { r: 0.04, fill: "none", stroke: "var(--q2)", "stroke-width": 0.004, visibility: "hidden" }, tgt);
+  tgt.addEventListener("focus", function () { if (tgt.matches(":focus-visible")) focusRing.setAttribute("visibility", "visible"); });
+  tgt.addEventListener("blur", function () { focusRing.setAttribute("visibility", "hidden"); });
+  var labels = el("text", { x: -0.43, y: -0.405, fill: "var(--ink-2)", "font-size": 0.022, "font-family": "var(--mono)" });
+  var trail = [];
+
+  function circlePoints() {
+    var pts = [];
+    for (var i = 0; i <= 120; i++) { var a = i / 120 * Math.PI * 2, p = fk(0.3 * Math.cos(a), 0.3 * Math.sin(a)); pts.push(p[2].toFixed(4) + "," + p[3].toFixed(4)); }
+    return pts.join(" ");
+  }
+  var circleRefPts = circlePoints();
+  function drawArm() {
+    var p = fk(S.x[0], S.x[1]);
+    link1.setAttribute("x1", 0); link1.setAttribute("y1", 0); link1.setAttribute("x2", p[0]); link1.setAttribute("y2", p[1]);
+    link2.setAttribute("x1", p[0]); link2.setAttribute("y1", p[1]); link2.setAttribute("x2", p[2]); link2.setAttribute("y2", p[3]);
+    j2.setAttribute("cx", p[0]); j2.setAttribute("cy", p[1]);
+    tipEl.setAttribute("cx", p[2]); tipEl.setAttribute("cy", p[3]);
+    trailEl.setAttribute("points", trail.map(function (q) { return q[0].toFixed(4) + "," + q[1].toFixed(4); }).join(" "));
+    var tp = fk(S.target[0], S.target[1]);
+    tgt.setAttribute("transform", "translate(" + tp[2].toFixed(4) + "," + tp[3].toFixed(4) + ")");
+    tgt.style.display = S.mode === "step" ? "" : "none";
+    refPath.setAttribute("points", S.mode === "circle" ? circleRefPts : "");
+    labels.textContent = S.mode === "step"
+      ? "target q = [" + S.target[0].toFixed(2) + ", " + S.target[1].toFixed(2) + "] rad"
+      : "reference: q1 = 0.3 cos 0.5t, q2 = 0.3 sin 0.5t";
+    tgt.setAttribute("aria-valuetext", "x " + tp[2].toFixed(2) + " m, y " + tp[3].toFixed(2) + " m");
+  }
+
+  /* traces on canvas */
+  var cq = document.getElementById("cq"), cv = document.getElementById("cv");
+  function css(name) { return getComputedStyle(root).getPropertyValue(name).trim(); }
+  function plot(cnv, range, series, ticks) {
+    var dpr = window.devicePixelRatio || 1, w = cnv.clientWidth, h = cnv.clientHeight;
+    if (!w || !h) return;
+    if (cnv.width !== Math.round(w * dpr) || cnv.height !== Math.round(h * dpr)) { cnv.width = Math.round(w * dpr); cnv.height = Math.round(h * dpr); }
+    var c = cnv.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+    var L = 44, R = 12, T = 6, B = 18, pw = w - L - R, ph = h - T - B;
+    var t1 = Math.max(WINDOW, S.t), t0 = t1 - WINDOW;
+    function X(t) { return L + (t - t0) / WINDOW * pw; }
+    function Y(v) { return T + (range - v) / (2 * range) * ph; }
+    c.font = "11px " + css("--mono"); c.fillStyle = css("--ink-2"); c.strokeStyle = css("--grid"); c.lineWidth = 1;
+    ticks.forEach(function (v) { c.beginPath(); c.moveTo(L, Y(v) + 0.5); c.lineTo(L + pw, Y(v) + 0.5); c.stroke(); c.textAlign = "right"; c.fillText(String(v), L - 6, Y(v) + 4); });
+    c.textAlign = "center";
+    for (var s = Math.ceil(t0); s <= t1; s += 2) { c.fillText(s + " s", X(s), h - 4); }
+    c.strokeStyle = css("--ink"); c.beginPath(); c.moveTo(L + 0.5, T); c.lineTo(L + 0.5, T + ph); c.stroke();
+    series.forEach(function (sr) {
+      c.strokeStyle = css(sr.color); c.lineWidth = sr.w || 2; c.setLineDash(sr.dash || []); c.beginPath();
+      var started = false;
+      for (var i = 0; i < S.hist.length; i++) {
+        var p = S.hist[i]; if (p.t < t0) continue;
+        var v = Math.max(-range, Math.min(range, p[sr.key]));
+        if (!started) { c.moveTo(X(p.t), Y(v)); started = true; } else c.lineTo(X(p.t), Y(v));
+      }
+      c.stroke(); c.setLineDash([]);
+    });
+  }
+  function drawTraces() {
+    plot(cq, 0.8, [{ key: "r1", color: "--ref", dash: [6, 4], w: 1.5 }, { key: "r2", color: "--ref", dash: [2, 3], w: 1.5 },
+      { key: "q1", color: "--q1", w: 4.5 }, { key: "q2", color: "--q2", w: 2 }], [-0.6, -0.3, 0, 0.3, 0.6]);
+    var vmax = 0, t0 = Math.max(WINDOW, S.t) - WINDOW;
+    S.hist.forEach(function (p) { if (p.t >= t0) vmax = Math.max(vmax, Math.abs(p.v1), Math.abs(p.v2)); });
+    var steps = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 12], top = 12;
+    for (var i = 0; i < steps.length; i++) if (vmax <= steps[i]) { top = steps[i]; break; }
+    plot(cv, top * 1.15, [{ key: "v1", color: "--volt" }, { key: "v2", color: "--volt", dash: [5, 3] }], [-top, 0, top]);
+  }
+  var rt = document.getElementById("r-t"), rq = document.getElementById("r-q"), re = document.getElementById("r-e"), rv = document.getElementById("r-v"), rs = document.getElementById("r-settle");
+  function drawReadout() {
+    var p = S.hist[S.hist.length - 1]; if (!p) return;
+    rt.textContent = S.t.toFixed(2);
+    rq.textContent = "[" + p.q1.toFixed(3) + ", " + p.q2.toFixed(3) + "]";
+    re.textContent = Math.hypot(p.r1 - p.q1, p.r2 - p.q2).toFixed(4);
+    rv.textContent = "[" + p.v1.toFixed(3) + ", " + p.v2.toFixed(3) + "]";
+    if (S.mode !== "step") rs.textContent = "circle: start-up then tracking";
+    else if (S.t - S.lastOut > 1.5) rs.textContent = "2% band: inside since " + (S.lastOut + SAMPLE).toFixed(2) + " s";
+    else rs.textContent = "2% band: not yet";
+  }
+  function redraw() { drawArm(); drawTraces(); drawReadout(); }
+  window.armRedraw = redraw;
+
+  /* loop */
+  var last = null, playBtn = document.getElementById("play");
+  function frame(now) {
+    if (last !== null && S.running) advance(Math.min(0.05, (now - last) / 1000));
+    last = now; redraw();
+    if (S.running) requestAnimationFrame(frame); else last = null;
+  }
+  function setRunning(on) {
+    S.running = on; playBtn.textContent = on ? "Pause" : "Run"; playBtn.setAttribute("aria-pressed", String(!on));
+    if (on) requestAnimationFrame(frame);
+  }
+  function restart() {
+    reset();
+    if (reduce) { advance(S.mode === "step" ? 6 : 10); redraw(); }
+    else if (!S.running) setRunning(true);
+  }
+  playBtn.addEventListener("click", function () { setRunning(!S.running); });
+  document.getElementById("restart").addEventListener("click", restart);
+
+  function segGroup(attr, fn) {
+    var bs = document.querySelectorAll("[data-" + attr + "]");
+    bs.forEach(function (b) {
+      b.addEventListener("click", function () {
+        bs.forEach(function (o) { o.setAttribute("aria-pressed", String(o === b)); });
+        fn(b.getAttribute("data-" + attr)); restart();
+      });
+    });
+  }
+  var ffOn = document.querySelector('[data-ff="1"]'), ffOff = document.querySelector('[data-ff="0"]');
+  segGroup("mode", function (v) {
+    S.mode = v; ffOn.disabled = v !== "circle";
+    if (v !== "circle") { S.ff = false; ffOn.setAttribute("aria-pressed", "false"); ffOff.setAttribute("aria-pressed", "true"); }
+    document.getElementById("ws-hint").hidden = v !== "step";
+  });
+  segGroup("gain", function (v) { var k = v.split(","); S.kp = +k[0]; S.kd = +k[1]; });
+  segGroup("ff", function (v) { S.ff = v === "1"; });
+
+  /* target dragging and keys */
+  function svgPoint(e) {
+    var pt = ws.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+    var p = pt.matrixTransform(ws.getScreenCTM().inverse()); return [p.x, -p.y];
+  }
+  function setTargetXY(x, y) {
+    var r = Math.hypot(x, y), rmax = 0.399, rmin = 0.02;
+    if (r > rmax) { x *= rmax / r; y *= rmax / r; }
+    if (r < rmin) { x = rmin; y = 0; }
+    S.target = ik(x, y); S.lastOut = S.t;
+    if (!S.running) { if (reduce) { advance(4); } else setRunning(true); }
+    redraw();
+  }
+  var dragging = false;
+  ws.addEventListener("pointerdown", function (e) {
+    if (S.mode !== "step") return;
+    dragging = true; ws.setPointerCapture(e.pointerId); tgt.style.cursor = "grabbing";
+    var p = svgPoint(e); setTargetXY(p[0], p[1]);
+  });
+  ws.addEventListener("pointermove", function (e) { if (dragging) { var p = svgPoint(e); setTargetXY(p[0], p[1]); } });
+  ws.addEventListener("pointerup", function () { dragging = false; tgt.style.cursor = "grab"; });
+  tgt.addEventListener("keydown", function (e) {
+    var d = { ArrowLeft: [-0.01, 0], ArrowRight: [0.01, 0], ArrowUp: [0, 0.01], ArrowDown: [0, -0.01] }[e.key];
+    if (!d) return; e.preventDefault();
+    var tp = fk(S.target[0], S.target[1]); setTargetXY(tp[2] + d[0], tp[3] + d[1]);
+  });
+  window.addEventListener("resize", redraw);
+
+  reset();
+  var at = parseFloat(new URLSearchParams(location.search).get("at"));
+  if (at > 0) advance(Math.min(at, 20));
+  if (reduce) { setRunning(false); advance(6); redraw(); }
+  else setRunning(true);
+})();
+</script>
+</body>
+</html>
