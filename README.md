@@ -124,8 +124,16 @@ In `matlab/Advanced_trial.slx`, `circle_traj` commands $q_{d1} = 0.3\cos(0.5t)\t
 | $(K_p, K_d) = (50, 10)$ | $0.498\%$ ($< 1\%$) | $0.00050\text{ rad}$ ($< 0.02\text{ rad}$) | Settles onto reference within $1.5\text{ s}$ (right) |
 
 <p align="center">
-  <img src="docs/figures/gain_comparison.jpg" width="420" alt="Low-gain Simulink circular trajectory tracking transient" />&nbsp;
-  <img src="docs/figures/circular_trajectory.jpg" width="420" alt="High-gain Simulink circular trajectory tracking response" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/figures/circle_low_gains_dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/figures/circle_low_gains_light.svg" />
+    <img src="docs/figures/circle_low_gains_light.svg" width="408" alt="Low-gain Simulink circular trajectory tracking transient (Kp = 5, Kd = 1)" />
+  </picture>&nbsp;
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/figures/circle_tuned_gains_dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/figures/circle_tuned_gains_light.svg" />
+    <img src="docs/figures/circle_tuned_gains_light.svg" width="408" alt="High-gain Simulink circular trajectory tracking response (Kp = 50, Kd = 10)" />
+  </picture>
 </p>
 <p align="center"><em>Left: low-gain Simulink circular trajectory response showing initial overshoot before settling. Right: tuned high-gain tracking with under 1% amplitude error and under 0.02 rad phase lag.</em></p>
 
