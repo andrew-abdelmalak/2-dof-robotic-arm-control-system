@@ -1,0 +1,92 @@
+"""Static checks for the GitHub Pages project site under site/."""
+
+import re
+from html.parser import HTMLParser
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+SITE_DIR = REPO_ROOT / "site"
+INDEX_HTML = SITE_DIR / "index.html"
+
+REPO_URL_PREFIX = "https://github.com/andrew-abdelmalak/2-dof-robotic-arm-control-system"
+ALLOWED_GITHUB_PROFILES = {
+    "https://github.com/andrew-abdelmalak",
+    "https://github.com/Hazim-Ashraf",
+    "https://github.com/SamirYacoub",
+}
+COURSE_LABEL_RE = re.compile(
+    r"\b(?:Milestone|MS\d+|MCTR|ELCT|CSEN|Group\s+\d+|Team\s+\d+)\b",
+    re.IGNORECASE,
+)
+EM_DASH_RE = re.compile(r"\u2014|&mdash;|&#8212;|&#x2014;", re.IGNORECASE)
+CSS_URL_RE = re.compile(r'url\(["\']?([^"\')]+)["\']?\)')
+
+
+class _LinkCollector(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self.refs: list[tuple[str, str]] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        for name, value in attrs:
+            if name in {"href", "src"} and value:
+                self.refs.append((name, value.strip()))
+
+
+def _collect_refs() -> list[tuple[str, str]]:
+    parser = _LinkCollector()
+    parser.feed(INDEX_HTML.read_text(encoding="utf-8"))
+    return parser.refs
+
+
+def test_local_assets_and_paper_links_exist() -> None:
+    """Every local href/src and CSS font url in site/index.html resolves cleanly."""
+    html = INDEX_HTML.read_text(encoding="utf-8")
+    refs = _collect_refs()
+
+    for attr, target in refs:
+        if target.startswith(("#", "http://", "https://", "mailto:", "data:")):
+            continue
+        parsed = urlparse(target)
+        if parsed.path == "pdfjs/web/viewer.html":
+            pdf_files = parse_qs(parsed.query).get("file", [])
+            assert len(pdf_files) == 1, f"Expected file query param in {target}"
+            rel_pdf = pdf_files[0]
+            assert rel_pdf.startswith("../../docs/"), f"Unexpected PDF.js path: {target}"
+            doc_path = REPO_ROOT / "docs" / rel_pdf.removeprefix("../../docs/")
+            assert doc_path.is_file(), f"Missing PDF referenced by {attr}={target}: {doc_path}"
+        else:
+            asset_path = (SITE_DIR / parsed.path).resolve()
+            assert asset_path.is_file(), f"Missing local asset for {attr}={target}: {asset_path}"
+
+    for url in CSS_URL_RE.findall(html):
+        if url.startswith(("http://", "https://", "data:")):
+            continue
+        asset_path = (SITE_DIR / url).resolve()
+        assert asset_path.is_file(), f"Missing CSS asset: {url}"
+
+
+def test_only_allowed_external_links() -> None:
+    """No external http(s) URLs except repo links and credited GitHub profiles."""
+    for attr, target in _collect_refs():
+        if not target.startswith(("http://", "https://")):
+            continue
+        assert "/blob/" not in target or not target.lower().endswith(".pdf"), (
+            f"Do not link directly to GitHub blob PDFs: {target}"
+        )
+        is_repo_link = target == REPO_URL_PREFIX or target.startswith(
+            (f"{REPO_URL_PREFIX}/", f"{REPO_URL_PREFIX}#")
+        )
+        is_credited_profile = target in ALLOWED_GITHUB_PROFILES
+        assert is_repo_link or is_credited_profile, (
+            f"Disallowed external {attr} URL in site/index.html: {target}"
+        )
+
+
+def test_no_em_dashes_or_course_labels() -> None:
+    """site/index.html contains no em dashes or university course labels."""
+    html = INDEX_HTML.read_text(encoding="utf-8")
+    assert not EM_DASH_RE.search(html), "Found em dash in site/index.html"
+    match = COURSE_LABEL_RE.search(html)
+    assert match is None, f"Found course label in site/index.html: {match.group(0)}"

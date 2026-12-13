@@ -6,6 +6,8 @@
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-blue.svg)](pyproject.toml)
 [![Release](https://img.shields.io/github/v/release/andrew-abdelmalak/2-dof-robotic-arm-control-system)](https://github.com/andrew-abdelmalak/2-dof-robotic-arm-control-system/releases)
 
+Project site: https://andrew-abdelmalak.github.io/2-dof-robotic-arm-control-system/
+
 We designed, simulated, and built a nonlinear computed-torque control system for a 2-DOF planar robotic arm, spanning Euler-Lagrange modeling, Lie-bracket controllability analysis, Simulink Stateflow simulation, and Arduino C++ firmware.
 
 This repository packages our IEEE-style project paper ([PDF](docs/Nonlinear_Control_2DOF_Arm.pdf) | [LaTeX source](paper/Nonlinear_Control_2DOF_Arm.tex)), portable MATLAB and GNU Octave verification scripts, the original Simulink Stateflow model, four embedded firmware sketches, and a pure-Python verification suite so engineers and recruiters can reproduce every analytical and simulation result without a MATLAB license or physical hardware.
