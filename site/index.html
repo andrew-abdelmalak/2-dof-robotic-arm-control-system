@@ -813,6 +813,7 @@ CIRCLE [Kp=5, Kd=1]: peak_q1=0.3979 rad at t=1.32s, amp_err=5.43%</pre>
     var r = refAt(S.t), V = volt(S.x, r, S.kp, S.kd);
     S.hist.push({ t: S.t, q1: S.x[0], q2: S.x[1], r1: r[0], r2: r[1], v1: V[0], v2: V[1] });
     if (S.mode === "step" && (Math.abs(S.x[0] - r[0]) > 0.02 * Math.abs(r[0]) || Math.abs(S.x[1] - r[1]) > 0.02 * Math.abs(r[1]))) S.lastOut = S.t;
+    while (S.hist.length && S.hist[0].t < S.t - WINDOW - SAMPLE) S.hist.shift(); /* keep only the plotted window */
     var tip = fk(S.x[0], S.x[1]); trail.push([tip[2], tip[3]]); if (trail.length > 400) trail.shift();
   }
   function advance(dt) {
@@ -883,7 +884,7 @@ CIRCLE [Kp=5, Kd=1]: peak_q1=0.3979 rad at t=1.32s, amp_err=5.43%</pre>
     function X(t) { return L + (t - t0) / WINDOW * pw; }
     function Y(v) { return T + (range - v) / (2 * range) * ph; }
     c.font = "11px " + css("--mono"); c.fillStyle = css("--ink-2"); c.strokeStyle = css("--grid"); c.lineWidth = 1;
-    ticks.forEach(function (v) { c.beginPath(); c.moveTo(L, Y(v) + 0.5); c.lineTo(L + pw, Y(v) + 0.5); c.stroke(); c.textAlign = "right"; c.fillText(String(v), L - 6, Y(v) + 4); });
+    ticks.forEach(function (v) { c.beginPath(); c.moveTo(L, Y(v) + 0.5); c.lineTo(L + pw, Y(v) + 0.5); c.stroke(); c.textAlign = "right"; c.fillText(String(+v.toFixed(2)), L - 6, Y(v) + 4); });
     c.textAlign = "center";
     for (var s = Math.ceil(t0); s <= t1; s += 2) { c.fillText(s + " s", X(s), h - 4); }
     c.strokeStyle = css("--ink"); c.beginPath(); c.moveTo(L + 0.5, T); c.lineTo(L + 0.5, T + ph); c.stroke();
@@ -899,9 +900,11 @@ CIRCLE [Kp=5, Kd=1]: peak_q1=0.3979 rad at t=1.32s, amp_err=5.43%</pre>
     });
   }
   function drawTraces() {
-    plot(cq, 0.8, [{ key: "r1", color: "--ref", dash: [6, 4], w: 1.5 }, { key: "r2", color: "--ref", dash: [2, 3], w: 1.5 },
-      { key: "q1", color: "--q1", w: 4.5 }, { key: "q2", color: "--q2", w: 2 }], [-0.6, -0.3, 0, 0.3, 0.6]);
-    var vmax = 0, t0 = Math.max(WINDOW, S.t) - WINDOW;
+    var vmax = 0, qmax = 0, t0 = Math.max(WINDOW, S.t) - WINDOW;
+    S.hist.forEach(function (p) { if (p.t >= t0) qmax = Math.max(qmax, Math.abs(p.q1), Math.abs(p.q2), Math.abs(p.r1), Math.abs(p.r2)); });
+    var qtop = qmax <= 0.7 ? 0.8 : qmax <= 1.5 ? 1.6 : 3.2, qh = qtop * 0.75;
+    plot(cq, qtop, [{ key: "r1", color: "--ref", dash: [6, 4], w: 1.5 }, { key: "r2", color: "--ref", dash: [2, 3], w: 1.5 },
+      { key: "q1", color: "--q1", w: 4.5 }, { key: "q2", color: "--q2", w: 2 }], [-qh, -qh / 2, 0, qh / 2, qh]);
     S.hist.forEach(function (p) { if (p.t >= t0) vmax = Math.max(vmax, Math.abs(p.v1), Math.abs(p.v2)); });
     var steps = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 12], top = 12;
     for (var i = 0; i < steps.length; i++) if (vmax <= steps[i]) { top = steps[i]; break; }
