@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-11-14
+
 ### Added
 
 - Python verification and closed-loop ODE simulation package (`src/arm_control/`) with CLI (`python -m arm_control`) and 25 unit and integration tests (`tests/test_arm_control.py`).
@@ -29,5 +31,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Four embedded C++ control sketches under `arduino/` (`joint_space`, `end_effector_circle`, `nonlinear_trajectory`, `nonlinear_trajectory_alt`).
 - Compiled IEEE-style project report PDF and figures in `docs/`.
 
-[Unreleased]: https://github.com/andrew-abdelmalak/2-dof-robotic-arm-control-system/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/andrew-abdelmalak/2-dof-robotic-arm-control-system/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/andrew-abdelmalak/2-dof-robotic-arm-control-system/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/andrew-abdelmalak/2-dof-robotic-arm-control-system/releases/tag/v1.0.0
