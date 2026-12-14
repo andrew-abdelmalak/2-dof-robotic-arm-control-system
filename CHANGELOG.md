@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-14
+
+### Added
+- A project site on GitHub Pages with live tracking charts and an "Ask the paper" search over the paper, with each answer linked to its PDF page.
+
+### Changed
+- The paper's circular tracking plots are pgfplots figures drawn from committed data, and the README shows the same results as light and dark SVG charts.
+- The README acknowledgments no longer name the course, and the paper sources are marked as documentation for GitHub language statistics.
+
 ## [1.1.0] - 2026-11-14
 
 ### Added
@@ -31,6 +40,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Four embedded C++ control sketches under `arduino/` (`joint_space`, `end_effector_circle`, `nonlinear_trajectory`, `nonlinear_trajectory_alt`).
 - Compiled IEEE-style project report PDF and figures in `docs/`.
 
-[Unreleased]: https://github.com/andrew-abdelmalak/2-dof-robotic-arm-control-system/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/andrew-abdelmalak/2-dof-robotic-arm-control-system/compare/v1.1.1...HEAD
+[1.1.1]: https://github.com/andrew-abdelmalak/2-dof-robotic-arm-control-system/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/andrew-abdelmalak/2-dof-robotic-arm-control-system/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/andrew-abdelmalak/2-dof-robotic-arm-control-system/releases/tag/v1.0.0
