@@ -181,7 +181,7 @@ All four firmware sketches share a minimum loop period `dt >= 0.002 s` (up to 50
 |-- matlab/                    # init_params.m, controllability scripts, Advanced_trial.slx
 |-- paper/                     # Overleaf-synced LaTeX source and IEEEtran.cls
 |-- src/arm_control/           # Python Euler-Lagrange, controllability, and ODE suite
-|-- tests/                     # 25 pytest unit and integration tests
+|-- tests/                     # 37 pytest checks: 25 arm control, 12 site, search and vendor
 |-- CITATION.cff               # Citation metadata for software and paper
 |-- CHANGELOG.md               # Keep a Changelog history
 `-- pyproject.toml             # uv-managed Python dependencies and Ruff/pytest config
