@@ -527,7 +527,7 @@ voltage = np.linalg.solve(self.motor.b_matrix,
                           tau_des + self.motor.d_matrix @ dq)
 <span class="tok-k">if</span> self.saturate:
     voltage = np.clip(voltage, -self.motor.v_max, self.motor.v_max)</pre>
-          <p class="src">Used by the 25 pytest checks and by <code>python -m arm_control</code>.</p>
+          <p class="src">Used by the 25 arm control tests and by <code>python -m arm_control</code>.</p>
         </div>
         <div class="panel" role="tabpanel" id="p-cpp" aria-labelledby="t-cpp" tabindex="0" hidden>
 <pre><span class="tok-c">// arduino/nonlinear_trajectory/nonlinear_trajectory.ino, MOVE mode</span>
@@ -756,7 +756,7 @@ V = (M_eff*v + d1*dq) / b1;</pre>
 cd 2-dof-robotic-arm-control-system
 uv sync
 uv run python -m arm_control
-uv run pytest -v        <span class="tok-c"># 25 passed</span></pre>
+uv run pytest -v        <span class="tok-c"># 37 tests, including 25 for arm control</span></pre>
 <pre>Linear controllability rank = 4/4, observability rank = 4/4
 Lyapunov P eigenvalues = [0.04273 0.05177 1.45864 1.67155]
 Lie-bracket grid (14400 pts): singular=0, min_sv=322.2941
