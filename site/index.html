@@ -527,7 +527,7 @@ voltage = np.linalg.solve(self.motor.b_matrix,
                           tau_des + self.motor.d_matrix @ dq)
 <span class="tok-k">if</span> self.saturate:
     voltage = np.clip(voltage, -self.motor.v_max, self.motor.v_max)</pre>
-          <p class="src">Used by the 25 arm control tests and by <code>python -m arm_control</code>.</p>
+          <p class="src">Used by the 27 arm control tests and by <code>python -m arm_control</code>.</p>
         </div>
         <div class="panel" role="tabpanel" id="p-cpp" aria-labelledby="t-cpp" tabindex="0" hidden>
 <pre><span class="tok-c">// arduino/nonlinear_trajectory/nonlinear_trajectory.ino, MOVE mode</span>
@@ -756,7 +756,7 @@ V = (M_eff*v + d1*dq) / b1;</pre>
 cd 2-dof-robotic-arm-control-system
 uv sync
 uv run python -m arm_control
-uv run pytest -v        <span class="tok-c"># 37 tests, including 25 for arm control</span></pre>
+uv run pytest -v        <span class="tok-c"># 39 tests, including 27 for arm control</span></pre>
 <pre>Linear controllability rank = 4/4, observability rank = 4/4
 Lyapunov P eigenvalues = [0.04273 0.05177 1.45864 1.67155]
 Lie-bracket grid (14400 pts): singular=0, min_sv=322.2941
@@ -981,7 +981,10 @@ CIRCLE [Kp=5, Kd=1]: peak_q1=0.3979 rad at t=1.32s, amp_err=5.43%</pre>
   function record() {
     var r = refAt(S.t), V = volt(S.x, r, S.kp, S.kd);
     S.hist.push({ t: S.t, q1: S.x[0], q2: S.x[1], r1: r[0], r2: r[1], v1: V[0], v2: V[1] });
-    if (S.mode === "step" && (Math.abs(S.x[0] - r[0]) > 0.02 * Math.abs(r[0]) || Math.abs(S.x[1] - r[1]) > 0.02 * Math.abs(r[1]))) S.lastOut = S.t;
+    if (S.mode === "step" && [0, 1].some(function (i) {
+      var band = 0.02 * Math.abs(r[i]);
+      return S.x[i] < r[i] - band || S.x[i] > r[i] + band;
+    })) S.lastOut = S.t;
     while (S.hist.length && S.hist[0].t < S.t - WINDOW - SAMPLE) S.hist.shift(); /* keep only the plotted window */
     var tip = fk(S.x[0], S.x[1]); trail.push([tip[2], tip[3]]); if (trail.length > 400) trail.shift();
   }

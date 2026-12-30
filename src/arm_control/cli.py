@@ -55,9 +55,11 @@ def main() -> None:
         f"Lie-bracket grid ({lie_res.total_points} pts): "
         f"singular={lie_res.singular_points}, min_sv={lie_res.min_singular_value:.4f}"
     )
+    ts = pos_res.settling_time_s
+    settling = "not settled" if ts is None else f"{ts:.3f}s"
     print(
         f"POS step (0.5, 0.5) [Kp=50, Kd=10]: "
-        f"ts={pos_res.settling_time_s:.2f}s, overshoot={pos_res.max_overshoot_rad:.4e} rad, "
+        f"ts={settling}, overshoot={pos_res.max_overshoot_rad:.4e} rad, "
         f"ss_err={pos_res.steady_state_error_rad:.4e} rad"
     )
     print(

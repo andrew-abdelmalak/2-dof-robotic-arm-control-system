@@ -210,10 +210,34 @@ def test_pole_placement_nonlinear_regulation_converges() -> None:
     assert final_norm < 1e-6
 
 
+def test_unsettled_step() -> None:
+    """A truncated simulation has no observed settling time."""
+    import json
+
+    result = simulate_position_regulation(t_end=0.1)
+    assert np.allclose(result.q[-1], 0.08846649)
+    assert json.dumps(result.settling_time_s, allow_nan=False) == "null"
+
+
+def test_settling_boundaries() -> None:
+    """Either joint can delay settling, including until the final sample."""
+    from arm_control.simulation import _settling_time
+
+    t = np.array([0.0, 0.5, 1.0])
+    target = np.array([0.5, -0.5])
+    q = np.array([[0.49, -0.51], [0.51, -0.49], [0.5, -0.5]])
+    assert _settling_time(t, q, target) == 0.0
+    q[1, 1] = -0.511
+    assert _settling_time(t, q, target) == 1.0
+    q[-1, 0] = 0.489
+    assert _settling_time(t, q, target) is None
+
+
 def test_position_regulation_settling_and_error() -> None:
     """POS mode meets < 2.0 s settling and < 0.01 rad steady-state error."""
     res = simulate_position_regulation(q_target=(0.5, 0.5), kp=(50.0, 50.0), kd=(10.0, 10.0))
     assert res.settling_time_s < 2.0
+    assert np.isclose(res.settling_time_s, 0.845)
     assert res.steady_state_error_rad < 0.01
 
     kd_crit = 2.0 * np.sqrt(50.0)

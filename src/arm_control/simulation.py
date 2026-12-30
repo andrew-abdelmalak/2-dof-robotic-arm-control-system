@@ -20,7 +20,7 @@ class RegulationMetrics:
     q: NDArray[np.float64]
     dq: NDArray[np.float64]
     voltage: NDArray[np.float64]
-    settling_time_s: float
+    settling_time_s: float | None
     max_overshoot_rad: float
     steady_state_error_rad: float
 
@@ -66,6 +66,18 @@ def simulate_pole_placement_regulation(
     return sol.t, sol.y.T, final_norm
 
 
+def _settling_time(
+    t: NDArray[np.float64], q: NDArray[np.float64], target: NDArray[np.float64]
+) -> float | None:
+    """First sample from which both joints stay inside the inclusive 2% band."""
+    band = 0.02 * np.abs(target)
+    inside = np.all((q >= target - band) & (q <= target + band), axis=1)
+    if not inside[-1]:
+        return None
+    outside = np.flatnonzero(~inside)
+    return float(t[outside[-1] + 1] if outside.size else t[0])
+
+
 def simulate_position_regulation(
     q_target: tuple[float, float] = (0.5, 0.5),
     kp: tuple[float, float] = (50.0, 50.0),
@@ -93,19 +105,12 @@ def simulate_position_regulation(
     dq = states[:, 2:]
     voltages = np.array([ctrl.compute_voltage(q[i], dq[i], qd, dqd) for i in range(len(t_eval))])
 
-    # 2% settling time across both joints
-    settling_times = []
     overshoots = []
     for idx in range(2):
         target = qd[idx]
         if abs(target) < 1e-12:
-            settling_times.append(0.0)
             overshoots.append(float(np.max(np.abs(q[:, idx]))))
             continue
-        band = 0.02 * abs(target)
-        outside = np.where(np.abs(q[:, idx] - target) > band)[0]
-        last_out = int(outside[-1]) if outside.size > 0 else 0
-        settling_times.append(float(t_eval[min(last_out + 1, len(t_eval) - 1)]))
         overshoots.append(float(max(0.0, np.max(np.sign(target) * q[:, idx] - abs(target)))))
 
     ss_err = float(np.max(np.abs(q[-1] - qd)))
@@ -114,7 +119,7 @@ def simulate_position_regulation(
         q=q,
         dq=dq,
         voltage=voltages,
-        settling_time_s=max(settling_times),
+        settling_time_s=_settling_time(t_eval, q, qd),
         max_overshoot_rad=max(overshoots),
         steady_state_error_rad=ss_err,
     )
