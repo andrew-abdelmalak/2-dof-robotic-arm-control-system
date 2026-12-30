@@ -38,6 +38,9 @@ jobs:
       - name: Run Python test suite
         run: uv run pytest -v
 
+      - name: Check simulator sample times
+        run: node --test tests/readout.test.cjs
+
       - name: Run numerical verification CLI
         run: uv run python -m arm_control
 
