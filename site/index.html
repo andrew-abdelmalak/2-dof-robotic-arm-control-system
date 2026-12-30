@@ -971,13 +971,13 @@ CIRCLE [Kp=5, Kd=1]: peak_q1=0.3979 rad at t=1.32s, amp_err=5.43%</pre>
   }
 
   var S = { mode: "step", kp: 50, kd: 10, ff: false, target: [0.5, 0.5], running: !reduce, x: [0, 0, 0, 0], t: 0, hist: [], lastOut: 0 };
-  var H = 0.00025, WINDOW = 10, SAMPLE = 0.02, lastSample = -1;
+  var H = 0.00025, WINDOW = 10, SAMPLE = 0.02;
   function refAt(t) {
     if (S.mode === "step") return [S.target[0], S.target[1], 0, 0, 0, 0];
     var R = 0.3, w = 0.5, c = Math.cos(w * t), s = Math.sin(w * t);
     return [R * c, R * s, -R * w * s, R * w * c, S.ff ? -R * w * w * c : 0, S.ff ? -R * w * w * s : 0];
   }
-  function reset() { S.x = [0, 0, 0, 0]; S.t = 0; S.hist = []; lastSample = -1; S.lastOut = 0; trail = []; record(); }
+  function reset() { S.x = [0, 0, 0, 0]; S.t = 0; S.hist = []; S.lastOut = 0; trail = []; record(); }
   function record() {
     var r = refAt(S.t), V = volt(S.x, r, S.kp, S.kd);
     S.hist.push({ t: S.t, q1: S.x[0], q2: S.x[1], r1: r[0], r2: r[1], v1: V[0], v2: V[1] });
@@ -992,7 +992,7 @@ CIRCLE [Kp=5, Kd=1]: peak_q1=0.3979 rad at t=1.32s, amp_err=5.43%</pre>
     var end = S.t + dt;
     while (S.t < end - 1e-12) {
       S.x = rk4(S.x, S.t, H, refAt, S.kp, S.kd); S.t += H;
-      if (S.t - lastSample >= SAMPLE - 1e-9) { lastSample = S.t; record(); }
+      if (S.t - S.hist[S.hist.length - 1].t >= SAMPLE - 1e-9) record();
     }
   }
 
@@ -1085,12 +1085,12 @@ CIRCLE [Kp=5, Kd=1]: peak_q1=0.3979 rad at t=1.32s, amp_err=5.43%</pre>
   var rt = document.getElementById("r-t"), rq = document.getElementById("r-q"), re = document.getElementById("r-e"), rv = document.getElementById("r-v"), rs = document.getElementById("r-settle");
   function drawReadout() {
     var p = S.hist[S.hist.length - 1]; if (!p) return;
-    rt.textContent = S.t.toFixed(2);
+    rt.textContent = p.t.toFixed(2);
     rq.textContent = "[" + p.q1.toFixed(3) + ", " + p.q2.toFixed(3) + "]";
     re.textContent = Math.hypot(p.r1 - p.q1, p.r2 - p.q2).toFixed(4);
     rv.textContent = "[" + p.v1.toFixed(3) + ", " + p.v2.toFixed(3) + "]";
     if (S.mode !== "step") rs.textContent = "circle: start-up then tracking";
-    else if (S.t - S.lastOut > 1.5) rs.textContent = "2% band: inside since " + (S.lastOut + SAMPLE).toFixed(2) + " s";
+    else if (p.t - S.lastOut > 1.5) rs.textContent = "2% band: inside since " + (S.lastOut + SAMPLE).toFixed(2) + " s";
     else rs.textContent = "2% band: not yet";
   }
   function redraw() { drawArm(); drawTraces(); drawReadout(); }
